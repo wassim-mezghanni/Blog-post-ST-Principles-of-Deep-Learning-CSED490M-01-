@@ -52,27 +52,36 @@
 
       <!-- ===== INTERACTIVE PLAYGROUND (the graded centerpiece) ===== -->
       <figure class="playground" id="demo">
-        <figcaption>Interactive: drag the timestep, switch the noise schedule.</figcaption>
+        <figcaption id="demo-caption">
+          Interactive: drag the timestep, switch the noise schedule.
+        </figcaption>
 
         <div class="demo-canvas-wrap">
-          <canvas id="diffusion-canvas" width="480" height="480"></canvas>
+          <!-- role="img" + aria-label give the canvas a text alternative; the
+               live readout below narrates state changes for screen readers. -->
+          <canvas
+            id="diffusion-canvas"
+            width="480"
+            height="480"
+            role="img"
+            aria-label="A ringed pattern at diffusion timestep 0, before any noise is added."
+          ></canvas>
         </div>
 
         <div class="demo-controls">
-          <label>
+          <label for="t-slider">
             Timestep <span id="t-label">t = 0</span>
-            <input type="range" id="t-slider" min="0" max="1000" value="0" step="1" />
           </label>
+          <input type="range" id="t-slider" min="0" max="1000" value="0" step="1" />
 
-          <label>
-            Noise schedule
-            <select id="schedule-select">
-              <option value="linear">Linear</option>
-              <option value="cosine">Cosine</option>
-            </select>
-          </label>
+          <label for="schedule-select">Noise schedule</label>
+          <select id="schedule-select">
+            <option value="linear">Linear</option>
+            <option value="cosine">Cosine</option>
+          </select>
 
-          <div class="demo-readout">
+          <!-- aria-live announces the recomputed coefficients as the user drags. -->
+          <div class="demo-readout" aria-live="polite">
             <span>\( \sqrt{\bar\alpha_t} \) = <b id="sqrt-abar">1.000</b></span>
             <span>\( \sqrt{1-\bar\alpha_t} \) = <b id="sqrt-1mabar">0.000</b></span>
           </div>

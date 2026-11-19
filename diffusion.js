@@ -110,6 +110,15 @@
     setText("t-label", "t = " + t);
     setText("sqrt-abar", sA.toFixed(3));
     setText("sqrt-1mabar", sB.toFixed(3));
+
+    // keep the canvas text alternative in sync for assistive tech
+    const pct = Math.round((1 - abar) * 100);
+    canvas.setAttribute(
+      "aria-label",
+      "Ringed pattern at diffusion timestep " + t + " of " + T +
+        " on the " + currentSchedule + " schedule; about " + pct +
+        " percent of the image is now Gaussian noise."
+    );
   }
 
   function setText(id, s) {
@@ -122,9 +131,23 @@
   const select = document.getElementById("schedule-select");
   const resetBtn = document.getElementById("reset-btn");
 
+  // Sync CSS custom properties the slider styling depends on:
+  //   --control-value drives the WebKit fill (no native progress pseudo-el);
+  //   --attr-min/--attr-max cover browsers without typed attr().
+  function syncSliderStyle() {
+    if (!slider) return;
+    slider.style.setProperty("--control-value", slider.value);
+    slider.style.setProperty("--attr-min", slider.min || 0);
+    slider.style.setProperty("--attr-max", slider.max || T);
+  }
+
   if (slider) {
     slider.max = String(T);
-    slider.addEventListener("input", () => render(+slider.value));
+    syncSliderStyle();
+    slider.addEventListener("input", () => {
+      syncSliderStyle();
+      render(+slider.value);
+    });
   }
   if (select) {
     select.addEventListener("change", () => {
