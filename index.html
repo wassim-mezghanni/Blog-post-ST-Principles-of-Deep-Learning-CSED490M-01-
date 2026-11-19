@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diffusion Models — PDL Blog Post</title>
+  <meta name="description" content="An interactive explainer on diffusion models for CSED490M." />
+
+  <!-- MathJax for rendering LaTeX formulas -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$']] },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="post">
+
+    <header class="post-header">
+      <p class="eyebrow">CSED490M · Principles of Deep Learning</p>
+      <h1 id="title">TODO: Title — a specific question, not just "Diffusion Models"</h1>
+      <p class="byline">by <span id="author">Your Name</span> · <span id="student-id">Student ID</span></p>
+      <p class="word-count-note">Target: &le; 1,200 words (excluding references). <span id="wc-live"></span></p>
+    </header>
+
+    <!-- ============ SECTION 1: HOOK (~120 words) ============ -->
+    <section id="hook">
+      <h2>The question</h2>
+      <p class="draft">
+        TODO (~120 words). Open with the one question this post answers.
+        Example framing: "Why does <em>destroying</em> an image teach a model to
+        <em>create</em> one?" State plainly what the reader will walk away understanding.
+      </p>
+    </section>
+
+    <!-- ============ SECTION 2: FORWARD PROCESS + INTERACTIVE (~350 words) ============ -->
+    <section id="forward">
+      <h2>Adding noise, one step at a time</h2>
+      <p class="draft">
+        TODO (~200 words of text around the demo). Explain the forward process intuitively,
+        then introduce the closed-form jump to any timestep:
+      </p>
+
+      <p>
+        $$ x_t = \sqrt{\bar\alpha_t}\, x_0 + \sqrt{1 - \bar\alpha_t}\,\epsilon,
+        \qquad \epsilon \sim \mathcal{N}(0, I) $$
+      </p>
+
+      <!-- ===== INTERACTIVE PLAYGROUND (the graded centerpiece) ===== -->
+      <figure class="playground" id="demo">
+        <figcaption>Interactive: drag the timestep, switch the noise schedule.</figcaption>
+
+        <div class="demo-canvas-wrap">
+          <canvas id="diffusion-canvas" width="480" height="480"></canvas>
+        </div>
+
+        <div class="demo-controls">
+          <label>
+            Timestep <span id="t-label">t = 0</span>
+            <input type="range" id="t-slider" min="0" max="1000" value="0" step="1" />
+          </label>
+
+          <label>
+            Noise schedule
+            <select id="schedule-select">
+              <option value="linear">Linear</option>
+              <option value="cosine">Cosine</option>
+            </select>
+          </label>
+
+          <div class="demo-readout">
+            <span>\( \sqrt{\bar\alpha_t} \) = <b id="sqrt-abar">1.000</b></span>
+            <span>\( \sqrt{1-\bar\alpha_t} \) = <b id="sqrt-1mabar">0.000</b></span>
+          </div>
+
+          <button id="reset-btn" type="button">Resample noise</button>
+        </div>
+      </figure>
+
+      <p class="draft">
+        TODO (~150 words). Point the reader at what to notice in the demo: how the
+        schedule changes <em>how fast</em> structure disappears.
+      </p>
+    </section>
+
+    <!-- ============ SECTION 3: THE REVERSE DIRECTION (~300 words) ============ -->
+    <section id="reverse">
+      <h2>Learning to undo the noise</h2>
+      <p class="draft">
+        TODO (~300 words). Explain in your own words what the network is trained to
+        predict and why running the reverse chain generates new samples.
+      </p>
+    </section>
+
+    <!-- ============ SECTION 4: YOUR OWN EXPERIMENT (~250 words — the "original" 30%) ============ -->
+    <section id="experiment">
+      <h2>What I found when I changed the schedule</h2>
+      <p class="draft">
+        TODO (~250 words). This section carries the "Original &amp; Creative" 30%.
+        Put <em>your</em> question, observation, or small experiment here — something
+        you noticed from the demo that a textbook would not tell you.
+      </p>
+    </section>
+
+    <!-- ============ SECTION 5: TAKEAWAY (~80 words) ============ -->
+    <section id="takeaway">
+      <h2>Takeaway</h2>
+      <p class="draft">TODO (~80 words). One paragraph the reader should remember.</p>
+    </section>
+
+    <!-- ============ REFERENCES (not counted in word limit) ============ -->
+    <section id="references">
+      <h2>References</h2>
+      <ol>
+        <li>Ho, Jain &amp; Abbeel. <em>Denoising Diffusion Probabilistic Models</em>. NeurIPS 2020.</li>
+        <li>Nichol &amp; Dhariwal. <em>Improved Denoising Diffusion Probabilistic Models</em>. 2021 (cosine schedule).</li>
+        <li class="draft">TODO: add the sources you actually used.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <script src="diffusion.js"></script>
+</body>
+</html>
