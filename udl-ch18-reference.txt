@@ -1,0 +1,1251 @@
+       17.4 ELBO properties                                                                         335
+
+
+
+
+             Figure 17.7 Posterior distribution over latent variable. a) The posterior distri-
+             bution P r(z|x∗ , ϕ) is the distribution over the values of the latent variable z
+             that could be responsible for a data point x∗ . We calculate this via Bayes’
+             rule P r(z|x∗ , ϕ) ∝ P r(x∗ |z, ϕ)P r(z). b) We compute the first term on the right-
+             hand side (the likelihood) by assessing the probability of x∗ against the symmetric
+             Gaussian associated with each value of z. Here, it was more likely to have been
+             created from z1 than z2 . The second term is the prior probability P r(z) over the
+             latent variable. Combining these two factors and normalizing so the distribution
+             sums to one gives us the posterior P r(z|x∗ , ϕ).
+
+
+
+
+17.4.2 ELBO as reconstruction loss minus KL distance to prior
+
+       Equations 17.16 and 17.17 are two different ways to express the ELBO. A third way is
+       to consider the bound as reconstruction error minus the distance to the prior:
+
+                                  Z                         
+                                                 P r(x, z|ϕ)
+              ELBO[θ, ϕ]      =     q(z|θ) log                 dz
+                                                   q(z|θ)
+                                  Z                               
+                                                 P r(x|z, ϕ)P r(z)
+                              =     q(z|θ) log                       dz
+                                                      q(z|θ)
+                                  Z                               Z                  
+                                                                               P r(z)
+                              =     q(z|θ) log [P r(x|z, ϕ)] dz + q(z|θ) log            dz
+                                                                               q(z|θ)
+                                  Z                                    h            i
+                                                          
+                              =     q(z|θ) log P r(x|z, ϕ) dz − DKL q(z|θ) P r(z) ,        (17.18)
+
+
+       where the joint distribution P r(x, z|ϕ) has been factored into conditional probabil-
+                                                                                                          Problem 17.4
+       ity P r(x|z, ϕ)P r(z) between the first and second lines, and the definition of KL di-
+       vergence is used again in the last line.
+
+
+                           Draft: please send errata to udlbookmail@gmail.com.
+                 336                                                            17 Variational autoencoders
+
+
+                      In this formulation, the first term measures the average agreement P r(x|z, ϕ) of the
+                  latent variable and the data. This measures the reconstruction accuracy. The second
+                  term measures the degree to which the auxiliary distribution q(z|θ) matches the prior.
+                  This formulation is the one that is used in the variational autoencoder.
+
+
+
+
+            17.5 Variational approximation
+                  We saw in equation 17.17 that the ELBO is tight when q(z|θ) is the posterior P r(z|x, ϕ).
+                  In principle, we can compute the posterior using Bayes’ rule:
+
+
+                                                              P r(x|z, ϕ)P r(z)
+                                              P r(z|x, ϕ) =                     ,                      (17.19)
+                                                                  P r(x|ϕ)
+
+                  but in practice, this is intractable because we can’t evaluate the evidence term P r(x|ϕ)
+                  in the denominator (see section 17.3).
+                      One solution is to make a variational approximation: we choose a simple parametric
+                  form for q(z|θ) and use this to approximate the true posterior. Here, we choose a
+Appendix C.3.2
+ Multivariate     multivariate normal distribution with mean µ and diagonal covariance Σ. This will not
+   normal         always match the posterior well but will be better for some values of µ and Σ than
+                  others. During training, we will find the normal distribution that is “closest” to the true
+                  posterior P r(z|x) (figure 17.8). This corresponds to minimizing the KL divergence in
+                  equation 17.17 and moving the colored curves in figure 17.6 upwards.
+                      Since the optimal choice for q(z|θ) was the posterior P r(z|x), and this depends on
+                  the data example x, the variational approximation should do the same, so we choose:
+                                                              h                    i
+                                             q(z|x, θ) = Normz gµ [x, θ], gΣ [x, θ] ,                  (17.20)
+
+                  where g[x, θ] is a second neural network with parameters θ that predicts the mean µ
+                  and variance Σ of the normal variational approximation.
+
+
+
+
+            17.6 The variational autoencoder
+
+                  Finally, we can describe the VAE. We build a network that computes the ELBO:
+
+                                       Z                                     h                i
+                                                                   
+                        ELBO[θ, ϕ] =       q(z|x, θ) log P r(x|z, ϕ) dz − DKL q(z|x, θ) P r(z) ,       (17.21)
+
+                  where the distribution q(z|x, θ) is the approximation from equation 17.20.
+Appendix C.2         The first term still involves an intractable integral, but since it is an expectation with
+ Expectation
+                  respect to q(z|x, θ), we can approximate it by sampling. For any function a[•] we have:
+
+
+                       This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+       17.6 The variational autoencoder                                                             337
+
+
+
+
+             Figure 17.8 Variational approximation. The posterior P r(z|x∗ , ϕ) can’t be com-
+             puted in closed form. The variational approximation chooses a family of distribu-
+             tions q(z|x, θ) (here Gaussians) and tries to find the closest member of this family
+             to the true posterior. a) Sometimes, the approximation (cyan curve) is good and
+             lies close to the true posterior (orange curve). b) However, if the posterior is
+             multi-modal (as in figure 17.7), then the Gaussian approximation will be poor.
+
+
+
+
+                                          Z
+                                                                1 X ∗
+                                                                      N
+                              Ez a[z] =       a[z]q(z|x, θ)dz ≈        a[z ],                   (17.22)
+                                                                  N n=1 n
+
+       where z∗n is the nth sample from q(z|x, θ). This is known as a Monte Carlo estimate.
+       For a very approximate estimate, we can just use a single sample z∗ from q(z|x, θ):
+
+                                                       h                i
+                     ELBO[θ, ϕ] ≈ log P r(x|z∗ , ϕ) − DKL q(z|x, θ) P r(z) .                    (17.23)
+
+       The second term is the KL divergence between the variational distribution q(z|x, θ) =
+                                                                                                          Appendix C.5.4
+       Normz [µ, Σ] and the prior P r(z) = Normz [0, I]. The KL divergence between two normal              KL divergence
+       distributions can be calculated in closed form. For the special case where one distribution        between normal
+       has parameters µ, Σ and the other is a standard normal, it is given by:                              distributions
+
+                    h                 i 1                              h      i
+               DKL q(z|x, θ) P r(z) =         Tr[Σ] + µ µ − Dz − log det[Σ] .
+                                                        T
+                                                                                           (17.24)
+                                           2
+       where Dz is the dimensionality of the latent space.
+
+
+17.6.1 VAE algorithm
+
+       To summarize, we aim to build a model that computes the evidence lower bound for a
+       point x. Then we use an optimization algorithm to maximize this lower bound over the
+
+
+                           Draft: please send errata to udlbookmail@gmail.com.
+338                                                             17 Variational autoencoders
+
+
+
+
+        Figure 17.9 Variational autoencoder. The encoder g[x, θ] takes a training exam-
+        ple x and predicts the parameters µ, Σ of the variational distribution q(z|x, θ).
+        We sample from this distribution and then use the decoder f[z, ϕ] to predict the
+        data x. The loss function is the negative ELBO, which depends on how accurate
+        this prediction is and how similar the variational distribution q(z|x, θ) is to the
+        prior P r(z) (equation 17.21).
+
+
+
+
+dataset and hence improve the log-likelihood. To compute the ELBO we:
+
+
+  • compute the mean µ and variance Σ of the variational posterior distribution q(z|θ, x)
+    for this data point x using the network g[x, θ],
+  • draw a sample z∗ from this distribution, and
+  • compute the ELBO using equation 17.23.
+
+
+    The associated architecture is shown in figure 17.9. It should now be clear why this
+is called a variational autoencoder. It is variational because it computes a Gaussian
+approximation to the posterior distribution. It is an autoencoder because it starts with
+a data point x, computes a lower-dimensional latent vector z from this, and then uses this
+vector to recreate the data point x as closely as possible. In this context, the mapping
+from the data to the latent variable by the network g[x, θ] is called the encoder, and the
+mapping from the latent variable to the data by the network f[z, ϕ] is called the decoder.
+    The VAE computes the ELBO as a function of both ϕ and θ. To maximize this
+bound, we run mini-batches of samples through the network and update these parameters
+with an optimization algorithm such as SGD or Adam. The gradients of the ELBO with
+respect to the parameters are computed as usual using automatic differentiation. During
+this process, we are both moving between the colored curves (changing θ) and along them
+(changing ϕ) in figure 17.10. During this process, the parameters ϕ change to assign the
+data a higher likelihood in the nonlinear latent variable model.
+
+
+      This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+      17.7 The reparameterization trick                                                       339
+
+
+                                                       Figure 17.10 The VAE updates both fac-
+                                                       tors that determine the lower bound at
+                                                       each iteration. Both the parameters ϕ of
+                                                       the decoder and the parameters θ of the
+                                                       encoder are manipulated to increase this
+                                                       lower bound.
+
+
+
+
+            Figure 17.11 Reparameterization trick. With the original architecture (fig-
+            ure 17.9), we cannot easily backpropagate through the sampling step. The repa-
+            rameterization trick removes the sampling step from the main pipeline; we draw
+            from a standard normal and combine this with the predicted mean and covariance
+            to get a sample from the variational distribution.
+
+
+
+
+17.7 The reparameterization trick
+
+      There is one more complication; the network involves a sampling step, and it is diﬀicult
+      to differentiate through this stochastic component. However, differentiating past this
+      step is necessary to update the parameters θ that precede it in the network.
+          Fortunately, there is a simple solution; we can move the stochastic part into a branch
+                                                                                                      Problem 17.5
+      of the network that draws a sample ϵ∗ from Normϵ [0, I] and then use the relation:
+
+                                          z∗ = µ + Σ1/2 ϵ∗ ,                              (17.25)
+
+      to draw from the intended Gaussian. Now we can compute the derivatives as usual
+                                                                                                      Notebook 17.2
+      because the backpropagation algorithm does not need to pass down the stochastic branch.       Reparameterization
+      This is known as the reparameterization trick (figure 17.11).                                       trick
+
+
+
+                         Draft: please send errata to udlbookmail@gmail.com.
+                 340                                                             17 Variational autoencoders
+
+
+            17.8 Applications
+                 Variational autoencoders have many uses, including denoising, anomaly detection, and
+                 compression. This section reviews several applications for image data.
+
+
+          17.8.1 Approximating sample probability
+
+                 In section 17.3, we argued that it is not possible to evaluate the probability of a sample
+                 with the VAE, which describes this probability as:
+
+                                                         Z
+                                            P r(x) =     P r(x|z)P r(z)dz
+                                                         h        i
+                                                     = Ez P r(x|z)
+                                                         h                       i
+                                                     = Ez Normx [f [z, ϕ], σ 2 I] .                  (17.26)
+
+                 In principle, we could approximate this probability using equation 17.22 by drawing
+                 samples from P r(z) = Normz [0, I] and computing:
+
+                                                             1 X
+                                                                  N
+                                                 P r(x) ≈          P r(x|zn ).                       (17.27)
+                                                             N n=1
+                     However, the curse of dimensionality means that almost all values of zn that we draw
+                 would have a very low probability P r(x|zn ); we would have to draw an enormous number
+                 of samples to get a reliable estimate. A better approach is to use importance sampling.
+                 Here, we sample z from an auxiliary distribution q(z), evaluate P r(x|zn ), and rescale
+                 the resulting values by the probability q(z) under the new distribution:
+
+                                                         Z
+                                            P r(x)   =       P r(x|z)P r(z)dz
+                                                         Z
+                                                          P r(x|z)P r(z)
+                                                     =                    q(z)dz
+                                                                q(z)
+                                                                             
+                                                               P r(x|z)P r(z)
+                                                     = Eq(z)
+                                                                    q(z)
+                                                         1 X P r(x|zn )P r(zn )
+                                                              N
+                                                     ≈                          ,                    (17.28)
+                                                         N n=1    q(zn )
+
+                 where now we draw the samples from q(z). If q(z) is close to the region of z where
+Notebook 17.3
+ Importance      the P r(x|z) has high likelihood, then we will focus the sampling on the relevant area of
+  sampling       space and estimate P r(x) much more eﬀiciently.
+                     The product P r(x|z)P r(z) that we are trying to integrate is proportional to the
+                 posterior distribution P r(z|x) (by Bayes’ rule). Hence, a sensible choice of auxiliary
+                 distribution q(z) is the variational posterior q(z|x) computed by the encoder.
+
+
+                       This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+       17.8 Applications                                                                            341
+
+
+
+
+             Figure 17.12 Sampling from a standard VAE trained on CELEBA. In each col-
+             umn, a latent variable z∗ is drawn and passed through the model to predict the
+             mean f[z∗ , ϕ] before adding independent Gaussian noise (see figure 17.3). a) A
+             set of samples that are the sum of b) the predicted means and c) spherical Gaus-
+             sian noise vectors. The images look too smooth before we add the noise and too
+             noisy afterward. This is typical, and usually, the noise-free version is shown since
+             the noise is considered to represent aspects of the image that are not modeled.
+             Adapted from Dorta et al. (2018). d) It is now possible to generate high-quality
+             images from VAEs using hierarchical priors, specialized architecture, and careful
+             regularization. Adapted from Vahdat & Kautz (2020).
+
+
+
+
+           In this way, we can approximate the probability of new samples. With suﬀicient
+       samples, this will provide a better estimate than the lower bound and could be used to
+       evaluate the quality of the model by evaluating the log-likelihood of test data. Alterna-
+       tively, it could be used as a criterion for determining whether new examples belong to
+       the distribution or are anomalous.
+
+
+
+17.8.2 Generation
+
+       VAEs build a probabilistic model, and it’s easy to sample from this model by draw-
+       ing from the prior P r(z) over the latent variable, passing this result through the de-
+       coder f[z, ϕ], and adding noise according to P r(x|f[z, ϕ]). Unfortunately, samples from
+
+
+                           Draft: please send errata to udlbookmail@gmail.com.
+                 342                                                         17 Variational autoencoders
+
+
+                 vanilla VAEs are generally low-quality (figure 17.12a–c). This is partly because of the
+                 naïve spherical Gaussian noise model and partly because of the Gaussian models used
+                 for the prior and variational posterior. One trick to  Pimprove generation quality is to
+                 sample from the aggregated posterior q(z|θ) = (1/I) i q(z|xi , θ) rather than the prior;
+                 this is the average posterior over all samples and is a mixture of Gaussians that is more
+                 representative of true distribution in latent space.
+                     Modern VAEs can produce high-quality samples (figure 17.12d), but only by using
+                 hierarchical priors and specialized network architecture and regularization techniques.
+                 Diffusion models (chapter 18) can be viewed as VAEs with hierarchical priors. These
+                 also create very high-quality samples.
+
+
+          17.8.3 Resynthesis
+
+                 VAEs can also be used to modify real data. A data point x can be projected into the
+                 latent space by either (i) taking the mean of the distribution predicted by the encoder
+                 or (ii) by using an optimization procedure to find the latent variable z that maximizes
+                 the posterior probability, which Bayes’ rule tells us is proportional to P r(x|z)P r(z).
+                     In figure 17.13, multiple images labeled as “neutral” or “smiling” are projected into
+                 latent space. The vector representing this change is estimated by taking the difference
+                 in latent space between the means of these two groups. A second vector is estimated to
+                 represent “mouth closed” versus “mouth open.”
+                     Now the image of interest is projected into the latent space, and then the repre-
+                 sentation is modified by adding or subtracting these vectors. To generate intermediate
+                 images, spherical linear interpolation or Slerp is used rather than linear interpolation.
+Problem 17.6
+                 In 3D, this would be the difference between interpolating along the surface of a sphere
+                 versus digging a straight tunnel through its body.
+                     The process of encoding (and possibly modifying) input data before decoding again is
+                 known as resynthesis. This can also be done with GANs and normalizing flows. However,
+                 in GANs, there is no encoder, so a separate procedure must be used to find the latent
+                 variable that corresponds to the observed data.
+
+
+          17.8.4 Disentanglement
+
+                 In the resynthesis example above, the directions in space representing interpretable prop-
+                 erties had to be estimated using labeled training data. Other work attempts to improve
+                 the characteristics of the latent space so that its coordinate directions correspond to real-
+                 world properties. When each dimension represents an independent real-world factor, the
+                 latent space is described as disentangled. For example, when modeling face images, we
+                 might hope to uncover head pose or hair color as independent factors.
+                     Methods to encourage disentanglement typically add regularization terms to the loss
+                 function based on either (i) the posterior
+                                                       P q(z|x, θ) over the latent variables z, or (ii) the
+                 aggregated posterior q(z|θ) = (1/I) i q(z|xi , θ):
+                                                          h           i            
+                           Lnew = −ELBO[θ, ϕ] + λ1 EP r(x) r1 q(z|x, θ) + λ2 r2 q(z|θ) .              (17.29)
+
+
+                       This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+    17.9 Summary                                                                                343
+
+
+
+
+          Figure 17.13 Resynthesis. The original image on the left is projected into the la-
+          tent space using the encoder, and the mean of the predicted Gaussian is chosen to
+          represent the image. The center-left image in the grid is the reconstruction of the
+          input. The other images are reconstructions after manipulating the latent space
+          in directions representing smiling/neutral (horizontal) and mouth open/closed
+          (vertical). Adapted from White (2016).
+
+
+
+
+    Here the regularization term r1 [•] is a function of the posterior and is weighted by λ1 .
+    The term r2 [•] is a function of the aggregated posterior and is weighted by λ2 .
+       For example, the beta VAE upweights the second term in the ELBO (equation 17.18):
+
+                                                      h                i
+                ELBO[θ, ϕ] ≈ log P r(x|z∗ , ϕ) − β · DKL q(z|x, θ) P r(z) ,                 (17.30)
+
+    where β > 1 determines how much more the deviation from the prior P r(z) is weighted
+    relative to the reconstruction error. Since the prior is usually a multivariate normal with
+    a spherical covariance matrix, its dimensions are independent. Hence, up-weighting this
+    term encourages the posterior distributions to be less correlated. Another variant is the
+    total correlation VAE, which adds a term to decrease the total correlation between vari-
+    ables in the latent space (figure 17.14) and maximizes the mutual information between
+    a small subset of the latent variables and the observations.
+
+
+
+
+17.9 Summary
+
+    The VAE is an architecture that helps to learn a nonlinear latent variable model over x.
+    This model can generate new examples by sampling from the latent variable, passing the
+    result through a deep network, and then adding independent Gaussian noise.
+
+
+                        Draft: please send errata to udlbookmail@gmail.com.
+344                                                              17 Variational autoencoders
+
+
+
+
+        Figure 17.14 Disentanglement in the total correlation VAE. The VAE model is
+        modified so that the loss function encourages the total correlation of the latent
+        variables to be minimized and hence encourages disentanglement. When trained
+        on a dataset of images of chairs, several of the latent dimensions have clear real-
+        world interpretations, including a) rotation, b) overall size, and c) legs (swivel
+        chair versus normal). In each case, the central column depicts samples from the
+        model, and as we move left to right, we are subtracting or adding a coordinate
+        vector in latent space. Adapted from Chen et al. (2018d).
+
+
+
+
+    It is not possible to compute the likelihood of a data point in closed form, and
+this poses problems for training with maximum likelihood. However, we can define a
+lower bound on the likelihood and maximize this bound. Unfortunately, for the bound
+to be tight, we need to compute the posterior probability of the latent variable given
+the observed data, which is also intractable. The solution is to make a variational
+approximation. This is a simpler distribution (usually a Gaussian) that approximates
+the posterior and whose parameters are computed by a second encoder network.
+    To create high-quality samples from the VAE, it seems to be necessary to model the
+latent space with more sophisticated probability distributions than the Gaussian prior
+and posterior. One option is to use hierarchical priors (in which one latent variable
+generates another). The next chapter discusses diffusion models, which produce very
+high-quality examples and can be viewed as hierarchical VAEs.
+
+
+
+
+Notes
+
+The VAE was originally introduced by Kingma & Welling (2014). A comprehensive introduction
+to variational autoencoders can be found in Kingma et al. (2019).
+
+Applications: The VAE and variants thereof have been applied to images (Kingma & Welling,
+2014; Gregor et al., 2016; Gulrajani et al., 2016; Akuzawa et al., 2018), speech (Hsu et al., 2017b),
+text (Bowman et al., 2015; Hu et al., 2017; Xu et al., 2020), molecules (Gómez-Bombarelli et al.,
+
+
+
+      This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+Notes                                                                                          345
+
+
+2018; Sultan et al., 2018), graphs (Kipf & Welling, 2016; Simonovsky & Komodakis, 2018),
+robotics (Hernández et al., 2018; Inoue et al., 2018; Park et al., 2018), reinforcement learning
+(Heess et al., 2015; Van Hoof et al., 2016), 3D scenes (Eslami et al., 2016, 2018; Rezende Jimenez
+et al., 2016), and handwriting (Chung et al., 2015).
+Applications include resynthesis and interpolation (White, 2016; Bowman et al., 2015), collab-
+orative filtering (Liang et al., 2018), and compression (Gregor et al., 2016). Gómez-Bombarelli
+et al. (2018) use the VAE to construct a continuous representation of chemical structures that
+can then be optimized for desirable properties. Ravanbakhsh et al. (2017) simulate astronomical
+observations for calibrating measurements.
+
+
+Relation to other models: The autoencoder (Rumelhart et al., 1985; Hinton & Salakhutdi-
+nov, 2006) passes data through an encoder to a bottleneck layer and then reconstructs it using
+a decoder. The bottleneck is similar to latent variables in the VAE, but the motivation differs.
+Here, the goal is not to learn a probability distribution but to create a low-dimensional repre-
+sentation that captures the essence of the data. Autoencoders also have various applications,
+including denoising (Vincent et al., 2008) and anomaly detection (Zong et al., 2018).
+If the encoder and decoder are linear transformations, the autoencoder is just principal compo-
+nent analysis (PCA). Hence, the nonlinear autoencoder is a generalization of PCA. There are
+also probabilistic forms of PCA. Probabilistic PCA (Tipping & Bishop, 1999) adds spherical
+Gaussian noise to the reconstruction to create a probability model, and factor analysis adds
+diagonal Gaussian noise (see Rubin & Thayer, 1982). If we make the encoder and decoder of
+these probabilistic variants nonlinear, we return to the variational autoencoder.
+
+
+Architectural variations: The conditional VAE (Sohn et al., 2015) passes class information c
+into both the encoder and decoder. The result is that the latent space does not need to encode
+the class information. For example, when MNIST data are conditioned on the digit label, the
+latent variables might encode the orientation and width of the digit rather than the digit category
+itself. Sønderby et al. (2016a) introduced ladder variational autoencoders, which recursively
+correct the generative distribution with a data-dependent approximate likelihood term.
+
+
+Modifying likelihood: Other work investigates more sophisticated likelihood models P r(x|z).
+The PixelVAE (Gulrajani et al., 2016) used an autoregressive model over the output variables.
+Dorta et al. (2018) modeled the covariance of the decoder output as well as the mean. Lamb
+et al. (2016) improved the quality of reconstruction by adding extra regularization terms that
+encourage the reconstruction to be similar to the original image in the space of activations
+of a layer of an image classification model. This model encourages semantic information to
+be retained and was used to generate the results in figure 17.13. Larsen et al. (2016) use an
+adversarial loss for reconstruction, which also improves results.
+
+
+Latent space, prior, and posterior: Many different forms for the variational approximation
+to the posterior have been investigated, including normalizing flows (Rezende & Mohamed,
+2015; Kingma et al., 2016), directed graphical models (Maaløe et al., 2016), undirected models
+(Vahdat et al., 2020), and recursive models for temporal data (Gregor et al., 2016, 2019).
+Other authors have investigated using a discrete latent space (Van Den Oord et al., 2017; Razavi
+et al., 2019b; Rolfe, 2017; Vahdat et al., 2018a,b). For example, Razavi et al. (2019b) use a
+vector quantized latent space and model the prior with an autoregressive model (equation 12.15).
+This is slow to sample from but can describe very complex distributions.
+
+
+
+                     Draft: please send errata to udlbookmail@gmail.com.
+346                                                            17 Variational autoencoders
+
+
+Jiang et al. (2016) use a mixture of Gaussians for the posterior, allowing clustering. This is a
+hierarchical latent variable model that adds a discrete latent variable to improve the flexibility
+of the posterior. Other authors (Salimans et al., 2015; Ranganath et al., 2016; Maaløe et al.,
+2016; Vahdat & Kautz, 2020) have experimented with hierarchical models that use continuous
+variables. These have a close connection with diffusion models (chapter 18).
+
+Combination with other models: Gulrajani et al. (2016) combined VAEs with an autore-
+gressive model to produce more realistic images. Chung et al. (2015) combine the VAE with
+recurrent neural networks to model time-varying measurements.
+As discussed above, adversarial losses have been used to inform the likelihood term directly.
+However, other models have combined ideas from generative adversarial networks (GANs) with
+VAEs in different ways. Makhzani et al. (2015) use an adversarial loss in the latent space;
+the idea is that the discriminator will ensure that the aggregated posterior distribution q(z)
+is indistinguishable from the prior distribution P r(z). Tolstikhin et al. (2018) generalize this
+to a broader family of distances between the prior and aggregated posterior. Dumoulin et al.
+(2017) introduced adversarially learned inference which uses an adversarial loss to distinguish
+two pairs of latent/observed data points. In one case, the latent variable is drawn from the
+latent posterior distribution and, in the other, from the prior. Other hybrids of VAEs and
+GANs were proposed by Larsen et al. (2016), Brock et al. (2016), and Hsu et al. (2017a).
+
+Posterior collapse: One potential problem in training is posterior collapse, in which the
+encoder always predicts the prior distribution. This was identified by Bowman et al. (2015) and
+can be mitigated by gradually increasing the term that encourages the KL distance between the
+posterior and the prior to be small during training. Several other methods have been proposed
+to prevent posterior collapse (Razavi et al., 2019a; Lucas et al., 2019b,a), and this is also part
+of the motivation for using a discrete latent space (Van Den Oord et al., 2017).
+
+Blurry reconstructions: Zhao et al. (2017c) provide evidence that the blurry reconstructions
+are partly due to Gaussian noise and also because of the sub-optimal posterior distributions
+induced by the variational approximation. It is perhaps not coincidental that some of the
+best synthesis results have come from using a discrete latent space modeled by a sophisticated
+autoregressive model (Razavi et al., 2019b) or from using hierarchical latent spaces (Vahdat &
+Kautz, 2020; see figure 17.12d). Figure 17.12a-c used a VAE that was trained on the CELEBA
+database (Liu et al., 2015). Figure 17.12d uses a hierarchical VAE that was trained on the
+CELEBA HQ dataset (Karras et al., 2018).
+
+Other problems: Chen et al. (2017) noted that when more complex likelihood terms are used,
+such as the PixelCNN (Van den Oord et al., 2016c), the output can cease to depend on the
+latent variables at all. They term this the information preference problem. This was addressed
+by Zhao et al. (2017b) in the InfoVAE, which added an extra term that maximized the mutual
+information between the latent and observed distributions.
+Another problem with the VAE is that there can be “holes” in the latent space that do not
+correspond to any realistic sample. Xu et al. (2020) introduce the constrained posterior VAE,
+which helps prevent these vacant regions in latent space by adding a regularization term. This
+allows for better interpolation from real samples.
+
+Disentangling latent representation: Methods to “disentangle” the latent representation
+include the beta VAE (Higgins et al., 2017) and others (e.g., Kim & Mnih, 2018; Kumar et al.,
+
+
+
+      This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+Notes                                                                                        347
+
+
+                                                     Figure 17.15 Expectation maximization
+                                                     (EM) algorithm. The EM algorithm al-
+                                                     ternately adjusts the auxiliary parame-
+                                                     ters θ (moves between colored curves)
+                                                     and model parameters ϕ (moves along
+                                                     colored curves) until the a maximum
+                                                     is reached.     These adjustments are
+                                                     known as the E-step and the M-step,
+                                                     respectively. Because the E-Step uses
+                                                     the posterior distribution P r(h|x, ϕ)
+                                                     for q(h|x, θ), the bound is tight, and
+                                                     the colored curve touches the black like-
+                                                     lihood curve after each E-Step.
+
+
+
+2018). Chen et al. (2018d) further decomposed the ELBO to show the existence of a term
+measuring the total correlation between the latent variables (i.e., the distance between the
+aggregate posterior and the product of its marginals). They use this to motivate the total
+correlation VAE, which attempts to minimize this quantity. The Factor VAE (Kim & Mnih,
+2018) uses a different approach to minimize the total correlation. Mathieu et al. (2019) discuss
+the factors that are important in disentangling representations.
+
+Reparameterization trick: Consider computing an expectation of some function, where the
+probability distribution with which the expectation is taken depends on some parameters. The
+reparameterization trick computes the derivative of this expectation with respect to these pa-
+rameters. This chapter introduced this as a method to differentiate through the sampling
+procedure approximating the expectation; there are alternative approaches (see problem 17.5),
+but the reparameterization trick gives an estimator that (usually) has low variance. This issue
+is discussed in Rezende et al. (2014), Kingma et al. (2015), and Roeder et al. (2017).
+
+Lower bound and the EM algorithm: VAE training is based on optimizing the evidence
+lower bound (sometimes also referred to as the ELBO, variational lower bound, or negative
+variational free energy). Hoffman & Johnson (2016) and Lücke et al. (2020) re-express this
+lower bound in several ways that elucidate its properties. Other work has aimed to make
+this bound tighter (Burda et al., 2016; Li & Turner, 2016; Bornschein et al., 2016; Masrani
+et al., 2019). For example, Burda et al. (2016) use a modified bound based on using multiple
+importance-weighted samples from the approximate posterior to form the objective function.
+The ELBO is tight when the distribution q(z|θ) matches the posterior P r(z|x, ϕ). This is
+the basis of the expectation maximization (EM) algorithm (Dempster et al., 1977). Here, we
+alternately (i) choose θ so that q(z|θ) equals the posterior P r(z|x, ϕ) and (ii) change ϕ to
+                                                                                                    Problem 17.7
+maximize the lower bound (figure 17.15). This is viable for models like the mixture of Gaussians,
+where we can compute the posterior distribution in closed form. Unfortunately, this is not the
+case for the nonlinear latent variable model, so this method cannot be used.
+
+
+
+
+Problems
+Problem 17.1 How many parameters are needed to create a 1D mixture of Gaussians with n = 5
+
+
+                     Draft: please send errata to udlbookmail@gmail.com.
+348                                                                17 Variational autoencoders
+
+
+components (equation 17.4)? State the possible range of values that each parameter could take.
+
+Problem 17.2 A function is concave if its second derivative is less than or equal to zero every-
+where. Show that this is true for the function g[x] = log[x].
+
+Problem 17.3 For convex functions, Jensen’s inequality works the other way around.
+                                                      
+                                          g E[y] ≤ E g[y] .                                     (17.31)
+A function is convex if its second derivative is greater than or equal to zero everywhere. Show
+that the function g[x] = x2n is convex for arbitrary n ∈ [1, 2, 3, . . .]. Use this result with Jensen’s
+inequality to show that the square of the mean E[x] of a distribution P r(x) must be less than
+or equal to its second moment E[x2 ].
+
+Problem 17.4∗ Show that the ELBO, as expressed in equation 17.18, can alternatively be de-
+rived from the KL divergence between the variational distribution q(z|x) and the true posterior
+distribution P r(z|x, ϕ):
+                       h                  i Z                                
+                                                                    q(z|x)
+                    DKL q(z|x) P r(z|x, ϕ) = q(z|x) log                         dz.             (17.32)
+                                                                  P r(z|x, ϕ)
+Start by using Bayes’ rule (equation 17.19).
+
+Problem 17.5 The reparameterization trick computes the derivative of an expectation of a
+function f[x]:
+
+                                           ∂           
+                                             EP r(x|ϕ) f[x] ,                                   (17.33)
+                                          ∂ϕ
+with respect to the parameters ϕ of the distribution P r(x|ϕ) that the expectation is over. Show
+that this derivative can also be computed as:
+
+                                                                               
+                      ∂                                      ∂             
+                        EP r(x|ϕ) f[x]    =    EP r(x|ϕ) f[x]    log P r(x|ϕ)
+                     ∂ϕ                                       ∂ϕ
+                                               1X                           
+                                                  I
+                                                             ∂
+                                          ≈          f[xi ]    log P r(xi |ϕ) .                 (17.34)
+                                               I i=1        ∂ϕ
+
+This method is known as the REINFORCE algorithm or score function estimator.
+
+Problem 17.6 Why is it better to use spherical linear interpolation rather than regular linear
+interpolation when moving between points in the latent space? Hint: consider figure 8.13.
+
+Problem 17.7∗ Derive the EM algorithm for fitting the 1D mixture of Gaussians model with N
+components. To do this, you need to (i) find an expression for the posterior distribution P r(z|x)
+over the latent variable z ∈ {1, 2, . . . , N } for a data point x and (ii) find an expression that
+updates the evidence lower bound given the posterior distributions for all of the data points.
+You will need to use Lagrange multipliers to ensure that the weights λ1 , . . . , λN of the Gaussians
+sum to one.
+
+
+
+
+      This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+     Chapter 18
+
+     Diffusion models
+
+     Chapter 15 described generative adversarial models, which produce plausible-looking
+     samples but do not define a probability distribution over the data. Chapter 16 discussed
+     normalizing flows. These do define such a probability distribution but must place archi-
+     tectural constraints on the network; each layer must be invertible, and the determinant
+     of its Jacobian must be easy to calculate. Chapter 17 introduced variational autoen-
+     coders, which also have a solid probabilistic foundation but where the computation of
+     the likelihood is intractable and must be approximated by a lower bound.
+         This chapter introduces diffusion models. Like normalizing flows, these are proba-
+     bilistic models that define a nonlinear mapping from latent variables to the observed data
+     where both quantities have the same dimension. Like variational autoencoders, they ap-
+     proximate the data likelihood using a lower bound based on an encoder that maps to
+     the latent variable. However, in diffusion models, this encoder is predetermined; the
+     goal is to learn a decoder that is the inverse of this process and can be used to produce
+     samples. Diffusion models are easy to train and can produce very high-quality samples
+     that exceed the realism of those produced by GANs. The reader should be familiar with
+     variational autoencoders (chapter 17) before reading this chapter.
+
+
+
+
+18.1 Overview
+
+     A diffusion model consists of an encoder and a decoder. The encoder takes a data
+     sample x and maps it through a series of intermediate latent variables z1 . . . zT . The
+     decoder reverses this process; it starts with zT and maps back through zT −1 , . . . , z1 until
+     it finally (re-)creates a data point x. In both encoder and decoder, the mappings are
+     stochastic rather than deterministic.
+          The encoder is prespecified; it gradually blends the input with samples of white noise
+     (figure 18.1). With enough steps, the conditional distribution q(zT |x) and marginal dis-
+     tribution q(zT ) of the final latent variable both become the standard normal distribution.
+     Since this process is prespecified, all the learned parameters are in the decoder.
+          In the decoder, a series of networks are trained to map backward between each
+
+
+                          Draft: please send errata to udlbookmail@gmail.com.
+     350                                                                        18 Diffusion models
+
+
+
+
+             Figure 18.1 Diffusion models. The encoder (forward, or diffusion process) maps
+             the input x through a series of latent variables z1 . . . zT . This process is pre-
+             specified and gradually mixes the data with noise until only noise remains. The
+             decoder (reverse process) is learned and passes the data back through the la-
+             tent variables, removing noise at each stage. After training, new examples are
+             generated by sampling noise vectors zT and passing them through the decoder.
+
+
+
+
+     adjacent pair of latent variables zt and zt−1 . The loss function encourages each network
+     to invert the corresponding encoder step. The result is that noise is gradually removed
+     from the representation until a realistic-looking data example remains. To generate a
+     new data example x, we draw a sample from q(zT ) and pass it through the decoder.
+         In section 18.2, we consider the encoder in detail. Its properties are non-obvious
+     but are critical for the learning algorithm. In section 18.3, we discuss the decoder.
+     Section 18.4 derives the training algorithm, and section 18.5 reformulates it to be more
+     practical. Section 18.6 discusses implementation details, including how to make the
+     generation conditional on text prompts.
+
+
+
+
+18.2 Encoder (forward process)
+
+     The diffusion or forward process1 (figure 18.2) maps a data example x through a series
+     of intermediate variables z1 , z2 , . . . , zT with the same size as x according to:
+
+
+                                 p            p
+                        z1   =       1 − β1 · x +
+                                                β1 · ϵ1                                            (18.1)
+                               p                p
+                        zt   =   1 − βt · zt−1 + βt · ϵt             ∀ t ∈ 2, . . . , T,
+
+     where ϵt is noise drawn from a standard normal distribution. The first term attenuates
+     the data plus any noise added so far, and the second adds more noise. The hyperparam-
+     eters βt ∈ [0, 1] determine how quickly the noise is blended and are collectively known
+     as the noise schedule. The forward process can equivalently be written as:
+
+         1 Note, this is the opposite nomenclature to normalizing flows, where the inverse mapping moves
+
+     from the data to the latent variable, and the forward mapping moves back again.
+
+
+
+           This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+18.2 Encoder (forward process)                                                                       351
+
+
+
+
+       Figure 18.2 Forward process. a) We consider one-dimensional data x with T =
+       100 latent variables z1 , . . . , z100 and β = 0.03 at all steps. Three values of x
+       (gray, cyan, and orange) are initialized (top row). These are propagated
+       through z√1 , . . . , z100 . At each step, the variable is updated by attenuating its
+       value by 1 − β and adding noise with mean zero and variance β (equation 18.1).
+       Accordingly, the three examples noisily propagate through the variables with
+       a tendency to move toward zero. b) The conditional probabilities P r(z1 |x)
+       and P r(zt |zt−1 ) are normal distributions with a mean that is slightly closer to
+       zero than the current point and a fixed variance βt (equation 18.2).
+
+
+
+
+                                      hp                i
+               q(z1 |x) =      Normz1    1 − β1 x, β1 I                                            (18.2)
+                                      hp                   i
+            q(zt |zt−1 ) =     Normzt   1 − βt zt−1 , βt I                ∀ t ∈ {2, . . . , T }.
+
+This is a Markov chain because the probability of zt is determined entirely by the value of
+the immediately preceding variable zt−1 . With suﬀicient steps T , all traces of the original
+data are removed, and q(zT |x) = q(zT ) becomes a standard normal distribution.2
+                                                                                                            Problem 18.1
+   The joint distribution of all of the latent variables z1 , z2 , . . . , zT given input x is:
+
+                                                        Y
+                                                        T
+                              q(z1...T |x) = q(z1 |x)         q(zt |zt−1 ).                        (18.3)
+                                                        t=2
+
+
+
+   2 We use q(z |z
+                t t−1 ) rather than P r(zt |zt−1 ) to match the notation in the description of the VAE
+encoder in the previous chapter.
+
+
+
+                      Draft: please send errata to udlbookmail@gmail.com.
+352                                                                          18 Diffusion models
+
+
+
+
+        Figure 18.3 Diffusion kernel. a) The point x∗ = 2.0 is propagated through the
+        latent variables using equation 18.1 (five paths shown in gray). The diffusion
+        kernel q(zt |x∗ ) is the probability distribution over variable zt given that we started
+        from x∗ . It can be computed in closed-form and is a normal distribution whose
+        mean moves toward zero and whose variance increases as t increases. Heatmap
+        shows q(zt |x∗ ) for each variable. Cyan lines show ±2 standard deviations from
+        the mean. b) The diffusion kernel q(zt |x∗ ) is shown explicitly for t = 20, 40, 80. In
+        practice, the diffusion kernel allows us to sample a latent variable zt corresponding
+        to a given x∗ without computing the intermediate variables z1 , . . . , zt−1 . When t
+        becomes very large, the diffusion kernel becomes a standard normal.
+
+
+
+
+        Figure 18.4 Marginal distributions. a) Given an initial density P r(x) (top row),
+        the diffusion process gradually blurs the distribution as it passes through the
+        latent variables zt and moves it toward a standard normal distribution. Each
+        subsequent horizontal line of heatmap represents a marginal distribution q(zt ).
+        b) The top graph shows the initial distribution P r(x). The other two graphs
+        show the marginal distributions q(z20 ) and q(z60 ), respectively.
+
+
+      This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+        18.2 Encoder (forward process)                                                             353
+
+
+18.2.1 Diffusion kernel q(zt |x)
+
+        To train the decoder to invert this process, we use multiple samples zt at time t for the
+        same example x. However, generating these sequentially using equation 18.1 is time-
+        consuming when t is large. Fortunately, there is a closed-form expression for q(zt |x),
+        which allows us to directly draw samples zt given initial data point x without computing
+        the intermediate variables z1 . . . zt−1 . This is known as the diffusion kernel (figure 18.3).
+           To derive an expression for q(zt |x), consider the first two steps of the forward process:
+
+                                            p              p
+                                     z1   =   1 − β1 · x + β1 · ϵ1
+                                            p              p
+                                     z2   =   1 − β2 · z1 + β2 · ϵ2 .                           (18.4)
+
+        Substituting the first equation into the second, we get:
+
+                     p       p               p        p
+              z2   =  1 − β2     1 − β1 · x + β1 · ϵ1 + β2 · ϵ2                             (18.5)
+                     p       p               p                  p
+                   =  1 − β2     1 − β1 · x + 1 − (1 − β1 ) · ϵ1 + β2 · ϵ2
+                     p                        p                                  p
+                   =  (1 − β2 )(1 − β1 ) · x + 1 − β2 − (1 − β2 )(1 − β1 ) · ϵ1 + β2 · ϵ2 .
+
+        The last two terms are independent samples from mean-zero normal distributions with
+        variances 1 − β2 − (1 − β2 )(1 − β1 ) and β2 , respectively. The mean of this sum is zero,
+                                                                                                          Problem 18.2
+        and its variance is the sum of the component variances (see problem 18.2), so:
+
+                                 p                        p
+                       z2   =     (1 − β2 )(1 − β1 ) · x + 1 − (1 − β2 )(1 − β1 ) · ϵ,          (18.6)
+
+        where ϵ is also a sample from a standard normal distribution.
+           If we continue this process by substituting this equation into the expression for z3
+        and so on, we can show that:
+                                                                                                          Problem 18.3
+
+                                             √        √
+                                      zt =    αt · x + 1 − αt · ϵ,                              (18.7)
+                     Qt
+        where αt =     s=1 1 − βs . We can equivalently write this in probabilistic form:
+                                                       h√                  i
+                                   q(zt |x) = Normzt     αt · x, (1 − αt )I .                   (18.8)
+        For any starting data point x, variable zt is normally distributed with a known mean
+        and variance. Consequently, if we don’t care about the history of the evolution through
+        the intermediate variables z1 . . . zt−1 , it is easy to generate samples from q(zt |x).
+
+
+18.2.2 Marginal distributions q(zt )
+
+        The marginal distribution q(zt ) is the probability of observing a value of zt given the
+        distribution of possible starting points x and the possible diffusion paths for each starting
+
+
+                             Draft: please send errata to udlbookmail@gmail.com.
+                    354                                                                        18 Diffusion models
+
+
+                    point (figure 18.4). It can be computed by considering the joint distribution q(x, z1...t )
+Appendix C.1.2
+Marginalization     and marginalizing over all the variables except zt :
+
+                                                        ZZ
+                                            q(zt ) =         q(z1...t , x)dz1...t−1 dx
+                                                        ZZ
+                                                   =         q(z1...t |x)P r(x)dz1...t−1 dx,                 (18.9)
+
+                    where q(z1...t |x) was defined in equation 18.3.
+                       However, since we now have an expression for the diffusion kernel q(zt |x) that “skips”
+                    the intervening variables, we can equivalently write:
+                                                             Z
+                                                     q(zt ) = q(zt |x)P r(x)dx.                        (18.10)
+
+                    Hence, if we repeatedly sample from the data distribution P r(x) and superimpose the
+                    diffusion kernel q(zt |x) on each sample, the result is the marginal distribution q(zt ) (fig-
+ Notebook 18.1
+Diffusion encoder   ure 18.4). However, the marginal distribution cannot be written in closed form because
+                    we don’t know the original data distribution P r(x).
+
+
+            18.2.3 Conditional distribution q(zt−1 |zt )
+
+                    We defined the conditional probability q(zt |zt−1 ) as the mixing process (equation 18.2).
+Appendix C.1.4
+  Bayes’ rule       To reverse this process, we apply Bayes’ rule:
+
+                                                                   q(zt |zt−1 )q(zt−1 )
+                                                  q(zt−1 |zt ) =                        .                   (18.11)
+                                                                          q(zt )
+                    This is intractable since we cannot compute the marginal distribution q(zt−1 ).
+                       For this simple 1D example, it’s possible to evaluate q(zt−1 |zt ) numerically (fig-
+                    ure 18.5). In general, their form is complex, but in many cases, they are well-approximated
+                    by a normal distribution. This is important because when we build the decoder, we will
+                    approximate the reverse process using a normal distribution.
+
+
+            18.2.4 Conditional diffusion distribution q(zt−1 |zt , x)
+
+                    There is one final distribution related to the encoder to consider. We noted above that
+                    we could not find the conditional distribution q(zt−1 |zt ) because we do not know the
+                    marginal distribution q(zt−1 ). However, if we know the starting variable x, then we
+                    do know the distribution q(zt−1 |x) at the time before. This is just the diffusion kernel
+                    (figure 18.3), and it is normally distributed.
+                        Hence, it is possible to compute the conditional diffusion distribution q(zt−1 |zt , x)
+                    in closed form (figure 18.6). This distribution is used to train the decoder. It is the
+                    distribution over zt−1 when we know the current latent variable zt and the training
+
+
+                          This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+18.2 Encoder (forward process)                                                               355
+
+
+
+
+     Figure 18.5 Conditional distribution q(zt−1 |zt ). a) The marginal densities q(zt )
+     with three points zt∗ highlighted. b) The probability q(zt−1 |zt∗ ) (cyan curves) is
+     computed via Bayes’ rule and is proportional to q(zt∗ |zt−1 )q(zt−1 ). In general, it
+     is not normally distributed (top graph), although often the normal is a good ap-
+     proximation (bottom two graphs). The first likelihood term q(zt∗ |zt−1 ) is normal
+     in zt−1 (equation 18.2) with a mean that is slightly further from zero than zt∗
+     (brown curves). The second term is the marginal density q(zt−1 ) (gray curves).
+
+
+
+
+     Figure 18.6 Conditional distribution q(zt−1 |zt , x). a) Diffusion kernel for x∗ =
+     −2.1 with three points zt∗ highlighted. b) The probability q(zt−1 |zt∗ , x∗ ) is com-
+     puted via Bayes’ rule and is proportional to q(zt∗ |zt−1 )q(zt−1 |x∗ ). This is nor-
+     mally distributed and can be computed in closed form. The first likelihood
+     term q(zt∗ |zt−1 ) is normal in zt (equation 18.2) with a mean that is slightly
+     further from zero than zt∗ (brown curves). The second term is the diffusion
+     kernel q(zt−1 |x∗ ) (gray curves).
+
+
+
+                   Draft: please send errata to udlbookmail@gmail.com.
+                     356                                                                        18 Diffusion models
+
+
+                     data example x (which, of course, we do when training). To compute an expression
+                     for q(zt−1 |zt , x) we start with Bayes’ rule:
+
+                                           q(zt |zt−1 , x)q(zt−1 |x)
+                       q(zt−1 |zt , x)   =                                                                  (18.12)
+                                                    q(zt |x)
+                                         ∝ q(zt |zt−1 )q(zt−1 |x)
+                                                    hp                       i        h√                      i
+                                         = Normzt        1 − βt · zt−1 , βt I Normzt−1 αt−1 · x, (1 − αt−1 )I
+                                                                                       h√                      i
+                                                             1            βt
+                                         ∝ Normzt−1 √              zt ,        I Normzt−1 αt−1 · x, (1 − αt−1 )I
+                                                           1 − βt       1 − βt
+                     where between the first two lines, we have used the fact that q(zt |zt−1 , x) = q(zt |zt−1 )
+                     because the diffusion process is Markov, and all information about zt is captured by zt−1 .
+                     Between lines three and four, we use the Gaussian change of variables identity:
+ Appendix C.3.4
+ Gaussian change                                  h
+   of variables                                             −1 T −1           −1 i
+                             Normv [Aw, B] ∝ Normw AT B−1 A    A B v, AT B−1 A       ,                       (18.13)
+
+                     to rewrite the first distribution in terms of zt−1 . We then use a second Gaussian identity:
+Problems 18.4–18.5
+
+
+                           Normw [a, A] · Normw [b, B] ∝                                (18.14)
+                                                      h                               i
+                                                         −1 −1 −1   −1    −1    −1  −1 −1
+                                              Normw A + B         (A a + B b), A + B       ,
+
+                     to combine the two normal distributions in zt−1 , which gives:
+  Problem 18.6
+                                                                                √                         
+                                                        (1 − αt−1 ) p              αt−1 βt βt (1 − αt−1 )
+                       q(zt−1 |zt , x) = Normzt−1                    1 − βt zt +          x,              I .(18.15)
+                                                          1 − αt                  1 − αt       1 − αt
+                     Note that the constants of proportionality in equations 18.12, 18.13, and 18.14 must
+                     cancel out since the final result is already a correctly normalized probability distribution.
+
+
+
+
+              18.3 Decoder model (reverse process)
+                     When we learn a diffusion model, we learn the reverse process. In other words, we learn a
+                     series of probabilistic mappings back from latent variable zT to zT −1 , from zT −1 to zT −2 ,
+                     and so on, until we reach the data x. The true reverse distributions q(zt−1 |zt ) of the
+                     diffusion process are complex multi-modal distributions (figure 18.5) that depend on the
+                     data distribution P r(x). We approximate these as normal distributions:
+
+
+                                                     P r(zT )    = NormzT [0, I]
+                                                                            h                    i
+                                             P r(zt−1 |zt , ϕt ) = Normzt−1 ft [zt , ϕt ], σt2 I
+                                                                        h                    i
+                                                P r(x|z1 , ϕ1 ) = Normx f1 [z1 , ϕ1 ], σ12 I ,               (18.16)
+
+
+                           This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+       18.4 Training                                                                                    357
+
+
+       where ft [zt , ϕt ] is a neural network that computes the mean of the normal distribution in
+       the estimated mapping from zt to the preceding latent variable zt−1 . The terms {σt2 } are
+       predetermined. If the hyperparameters βt in the diffusion process are close to zero (and
+       the number of time steps T is large), then this normal approximation will be reasonable.
+          We generate new examples from P r(x) using ancestral sampling. We start by
+       drawing zT from P r(zT ). Then we sample zT −1 from P r(zT −1 |zT , ϕT ), sample zT −2
+       from P r(zT −2 |zT −1 , ϕT −1 ) and so on until we finally generate x from P r(x|z1 , ϕ1 ).
+
+
+
+
+ 18.4 Training
+
+       The joint distribution of the observed variable x and the latent variables {zt } is:
+
+                                                            Y
+                                                            T
+                P r(x, z1...T |ϕ1...T ) = P r(x|z1 , ϕ1 )         P r(zt−1 |zt , ϕt ) · P r(zT ).    (18.17)
+                                                            t=2
+
+       The likelihood of the observed data P r(x|ϕ1...T ) is found by marginalizing over the latent
+                                                                                                               Appendix C.1.2
+       variables:                                                                                              Marginalization
+                                              Z
+                              P r(x|ϕ1...T ) = P r(x, z1...T |ϕ1...T )dz1...T .            (18.18)
+
+          To train the model, we maximize the log-likelihood of the training data {xi } with
+       respect to the parameters ϕ:
+                                              " I                       #
+                                               X h                    i
+                             ϕ̂1...T = argmax     log P r(xi |ϕ1...T ) .            (18.19)
+                                            ϕ1...T     i=1
+
+       We can’t maximize this directly because the marginalization in equation 18.18 is in-
+       tractable. Hence, we use Jensen’s inequality to define a lower bound on the likelihood
+       and optimize the parameters ϕ1...T with respect to this bound exactly as we did for the
+       VAE (see section 17.3.1).
+
+
+18.4.1 Evidence lower bound (ELBO)
+
+       To derive the lower bound, we multiply and divide the log-likelihood by the encoder
+       distribution q(z1...T |x) and apply Jensen’s inequality (see section 17.3.2):
+
+                                                  Z                                    
+                 log [P r(x|ϕ1...T )] =     log        P r(x, z1...T |ϕ1...T )dz1...T
+                                                  Z                                          
+                                                              P r(x, z1...T |ϕ1...T )
+                                       = log     q(z1...T |x)                         dz1...T
+                                                                   q(z1...T |x)
+                                         Z                                            
+                                                               P r(x, z1...T |ϕ1...T )
+                                       ≥    q(z1...T |x) log                             dz1...T .   (18.20)
+                                                                   q(z1...T |x)
+
+
+                            Draft: please send errata to udlbookmail@gmail.com.
+                 358                                                                            18 Diffusion models
+
+
+                 This gives us the evidence lower bound (ELBO):
+                                           Z                                       
+                                                          P r(x, z1...T |ϕ1...T )
+                          ELBO ϕ1...T = q(z1...T |x) log                              dz1...T .                   (18.21)
+                                                                q(z1...T |x)
+                     In the VAE, the encoder q(z|x) approximates the posterior distribution over the latent
+                 variables to make the bound tight, and the decoder maximizes this bound (figure 17.10).
+                 In diffusion models, the decoder must do all the work since the encoder has no parameters.
+                 It makes the bound tighter by both (i) changing its parameters so that the static encoder
+                 does approximate the posterior P r(z1...T |x, ϕ1...T ) and (ii) optimizing its own parameters
+                 with respect to that bound (see figure 17.6).
+
+
+          18.4.2 Simplifying the ELBO
+
+                 We now manipulate the log term from the ELBO into the final form that we will op-
+                 timize. We first substitute in the definitions for the numerator and denominator from
+                 equations 18.17 and 18.3, respectively:
+
+                                                   "                QT                                    #
+                     P r(x, z1...T |ϕ1...T )           P r(x|z1 , ϕ1 ) t=2 P r(zt−1 |zt , ϕt ) · P r(zT )
+                 log                           = log                      QT                                      (18.22)
+                         q(z1...T |x)                             q(z1 |x) t=2 q(zt |zt−1 )
+                                                                          "Q                           #
+                                                      P r(x|z1 , ϕ1 )
+                                                                              T
+                                                                                  P  r(z      |z   , ϕ  )      h        i
+                                                                              t=2         t−1    t    t
+                                               = log                   +log    QT                          +log P r(zT ) .
+                                                         q(z1 |x)                t=2 q(zt |zt−1 )
+
+                 Then we expand the denominator of the second term:
+
+                                                                           q(zt−1 |zt , x)q(zt |x)
+                                        q(zt |zt−1 ) = q(zt |zt−1 , x) =                           ,              (18.23)
+                                                                                q(zt−1 |x)
+                 where the first equality follows because all of the information about variable zt is en-
+                 compassed in zt−1 , so the extra conditioning on the data x is irrelevant. The second
+Appendix C.1.4
+  Bayes’ rule    equality is a straightforward application of Bayes’ rule.
+                    Substituting in this result gives:
+
+                                            
+                     P r(x, z1...T |ϕ1...T )
+                 log
+                         q(z1...T |x)
+                                                          "Q                                            #
+                                    P r(x|z1 , ϕ1 )
+                                                                T
+                                                                    P r(z      |z   , ϕ   ) · q(z     |x)        h        i
+                                                                t=2       t−1     t     t         t−1
+                          = log                       + log      QT                                         + log P r(zT )
+                                       q(z1 |x)                    t=2 q(zt−1 |zt , x) · q(zt |x)
+                                                          "Q                             #                   
+                                                              T
+                                                              t=2 P r(zt−1 |zt , ϕt )                P r(zT )
+                          = log [P r(x|z1 , ϕ1 )] + log      QT                             +  log
+                                                                t=2 q(zt−1 |zt , x)
+                                                                                                     q(zT |x)
+                                                      XT                             
+                                                                P r(zt−1 |zt , ϕt )
+                          ≈ log [P r(x|z1 , ϕ1 )] +       log                           ,                          (18.24)
+                                                      t=2
+                                                                  q(zt−1 |zt , x)
+
+
+                       This work is subject to a Creative Commons CC-BY-NC-ND license. (C) MIT Press.
+       18.4 Training                                                                                  359
+
+
+       where all but two of the terms in the product of the ratios q(zt−1 |x)/q(zt |x) cancel out
+       between lines two and three leaving only q(z1 |x) and q(zT |x). The last term in the
+       third line is approximately log[1] = 0 since the result of the forward process q(zT |x) is a
+       standard normal distribution, and so is equal to the prior P r(zT ).
+           The simplified ELBO is hence:
+
+                  
+       ELBO ϕ1...T                                                                                (18.25)
+             Z                                          
+                                 P r(x, z1...T |ϕ1...T )
+          = q(z1...T |x) log                               dz1...T
+                                      q(z1...T |x)
+             Z                                        XT                             !
+                                                                  P r(zt−1 |zt , ϕt )
+          ≈ q(z1...T |x) log [P r(x|z1 , ϕ1 )] +           log                           dz1...T
+                                                      t=2
+                                                                   q(zt−1 |zt , x)
+                     h                     i TX                       h                                i
+          = Eq(z1 |x) log [P r(x|z1 , ϕ1 )] −      Eq(zt,t−1 |x) DKL q(zt−1 |zt , x) P r(zt−1 |zt , ϕt ) ,
+                                                t=2
+
+       where we have marginalized over the irrelevant variables in q(z1...T |x) between lines two             Problem 18.7
+       and three and used the definition of KL divergence (see problem 18.7).                                Appendix C.5.1
+                                                                                                             KL divergence
+
+
+18.4.3 Analyzing the ELBO
+
+       The first probability term in the ELBO was defined in equation 18.16:
+                                                       h                    i
+                                P r(x|z1 , ϕ1 ) = Normx f1 [z1 , ϕ1 ], σ12 I ,                   (18.26)
+       and is equivalent to the reconstruction term in the VAE. The ELBO will be larger if
+       the model prediction matches the observed data. As for the VAE, we will approximate
+       the expectation over the log of this quantity using a Monte Carlo estimate (see equa-
+       tions 17.22–17.23), in which we estimate the expectation with a sample from q(z1 |x).
+           The KL divergence terms in the ELBO measure the distance between P r(zt−1 |zt , ϕt )
+       and q(zt−1 |zt , x), which were defined in equations 18.16 and 18.15, respectively:
+                                          h                    i
+        P r(zt−1 |zt , ϕt ) =    Normzt−1 ft [zt , ϕt ], σt2 I                                   (18.27)
+                                                                           √                         
+                                            (1 − αt−1 ) p                     αt−1 βt βt (1 − αt−1 )
+            q(zt−1 |zt , x) =    Normzt−1                       1 − βt zt +          x,              I .
+                                               1 − αt                        1 − αt       1 − αt
+       The KL divergence between two normal distributions has a closed-form expression. More-
+                                                                                                             Appendix C.5.4
+       over, many of the terms in this expression do not depend on ϕ (see problem 18.8), and                  KL divergence
+       the expression simplifies to the squared difference between the means plus a constant C:              between normal
+                                                                                                               distributions
+             h                                   i
+          DKL q(zt−1 |zt , x) P r(zt−1 |zt , ϕt ) =                                              (18.28)      Problem 18.8
+                                                                    √
+                                           (1 − αt−1 ) p
+                                                                                               2
+                                     1                                αt−1 βt
+                                                        1 − βt zt +           x − ft [zt , ϕt ] + C.
+                                    2σt2     1 − αt                  1 − αt
+
+
+
+                            Draft: please send errata to udlbookmail@gmail.com.
+
