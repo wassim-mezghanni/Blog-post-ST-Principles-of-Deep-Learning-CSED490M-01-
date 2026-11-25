@@ -169,6 +169,56 @@
         model never memorised pictures; it learned the direction from noise toward data,
         and walking that direction long enough produces something new.
       </p>
+
+      <!-- ===== REVERSE-PROCESS INTERACTIVE (2D toy data) ===== -->
+      <figure class="playground" id="reverse-demo">
+        <figcaption id="reverse-caption">
+          Interactive: watch noise denoise onto two moons. The denoiser is an analytic
+          stand-in (the exact score of the toy data), not a trained network.
+        </figcaption>
+
+        <div class="demo-canvas-wrap light-canvas">
+          <!-- role="img" + aria-label give the canvas a text alternative; the
+               live readout below narrates state changes for screen readers. -->
+          <canvas
+            id="reverse-canvas"
+            width="480"
+            height="400"
+            role="img"
+            aria-label="A cloud of 2D points starting as pure Gaussian noise, with the faint grey two-moons target distribution behind it."
+          ></canvas>
+        </div>
+
+        <div class="demo-controls">
+          <button id="rev-play-btn" type="button">Play</button>
+
+          <label for="rev-slider">
+            Progress <span id="rev-step-label">step 40 / 40</span>
+          </label>
+          <input type="range" id="rev-slider" min="0" max="40" value="0" step="0.1" />
+
+          <label for="rev-steps-select">Steps</label>
+          <select id="rev-steps-select">
+            <option value="10">10</option>
+            <option value="40" selected>40</option>
+            <option value="100">100</option>
+          </select>
+
+          <!-- aria-live announces the noise level as the trajectory plays. -->
+          <div class="demo-readout" aria-live="polite">
+            <span>\( \bar\alpha_t \) = <b id="rev-abar">0.000</b></span>
+          </div>
+
+          <button id="rev-reset-btn" type="button">Resample noise</button>
+        </div>
+      </figure>
+
+      <p>
+        Press play. The points start as pure noise and the slider walks them back to
+        \(x_0\), where they settle onto the two moons. Fewer steps leave stragglers off
+        the shape; more steps land cleaner. Each resample starts from different noise and
+        ends on a different arrangement, which is how the same rule generates variety.
+      </p>
     </section>
 
     <!-- ============ SECTION 4: YOUR OWN EXPERIMENT (~250 words — the "original" 30%) ============ -->
@@ -227,5 +277,6 @@
   </main>
 
   <script src="diffusion.js"></script>
+  <script src="reverse.js"></script>
 </body>
 </html>

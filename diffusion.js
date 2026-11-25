@@ -178,11 +178,36 @@
     let words = 0;
     document.querySelectorAll("main.post section").forEach((sec) => {
       if (sec.id === "references") return;
-      const txt = sec.innerText || "";
+      // Count prose only. MathJax renders each formula as an <mjx-container>
+      // and also injects a hidden assistive-MML copy; both would otherwise be
+      // pulled into innerText and inflate the count, so strip them from a clone.
+      const clone = sec.cloneNode(true);
+      clone
+        .querySelectorAll("mjx-container, mjx-assistive-mml, .MathJax")
+        .forEach((n) => n.remove());
+      // innerText needs layout, so attach the clone off-screen while measuring.
+      clone.style.position = "absolute";
+      clone.style.left = "-99999px";
+      document.body.appendChild(clone);
+      const txt = clone.innerText || clone.textContent || "";
+      document.body.removeChild(clone);
       words += txt.trim().split(/\s+/).filter(Boolean).length;
     });
     live.textContent = "Current (incl. placeholders): ~" + words + " words.";
     live.style.color = words > 1200 ? "#b91c1c" : "";
+  }
+  // MathJax injects its math nodes (and a hidden assistive-MML copy) asynchronously
+  // after load, which would otherwise inflate innerText. A MutationObserver recounts
+  // whenever the typeset DOM changes, so the figure settles on the real prose count
+  // regardless of how long the CDN script takes. count() is idempotent.
+  const main = document.querySelector("main.post");
+  if (main && "MutationObserver" in window) {
+    let pending = null;
+    const obs = new MutationObserver(() => {
+      clearTimeout(pending);
+      pending = setTimeout(count, 150);   // debounce bursts of math nodes
+    });
+    obs.observe(main, { childList: true, subtree: true });
   }
   window.addEventListener("load", count);
 })();

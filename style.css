@@ -118,6 +118,16 @@ h2 { font-size: 1.4rem; margin: 2.5rem 0 0.75rem; }
   image-rendering: pixelated;
 }
 
+/* Reverse demo draws vector points, so it uses a light panel background
+   and smooth (non-pixelated) rendering instead of the black image canvas. */
+.demo-canvas-wrap.light-canvas { background: var(--bg); }
+
+#reverse-canvas {
+  inline-size: 100%;
+  block-size: auto;
+  display: block;
+}
+
 .demo-controls {
   display: flex;
   flex-direction: column;
@@ -148,7 +158,9 @@ h2 { font-size: 1.4rem; margin: 2.5rem 0 0.75rem; }
   margin-block-start: 0.5rem;
 }
 
-#reset-btn {
+#reset-btn,
+#rev-play-btn,
+#rev-reset-btn {
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--accent);
   background: var(--bg);
@@ -159,8 +171,12 @@ h2 { font-size: 1.4rem; margin: 2.5rem 0 0.75rem; }
   align-self: flex-start;
   margin-block-start: 0.5rem;
 }
-#reset-btn:hover:not(:disabled) { background: var(--accent); color: var(--bg); }
-#reset-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#reset-btn:hover:not(:disabled),
+#rev-play-btn:hover:not(:disabled),
+#rev-reset-btn:hover:not(:disabled) { background: var(--accent); color: var(--bg); }
+#reset-btn:focus-visible,
+#rev-play-btn:focus-visible,
+#rev-reset-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ============================================================
    Native range slider, styled per the brand-consistent-range
