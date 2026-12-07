@@ -70,7 +70,7 @@
 
       <p>
         This post uses the DDPM symbols \(x_0, x_t, \bar\alpha_t\) throughout, matching
-        both the course slides and the live readouts in the demo below. (Prince writes the
+        the live readouts in the demo below. (Prince writes the
         same kernel with latent variables \(z_t\) in place of our \(x_t\).)
       </p>
 
@@ -129,7 +129,7 @@
     <section id="reverse">
       <h2>Learning to undo the noise</h2>
       <p>
-        The slides build the learned part in four steps, and each one earns its place.
+        The learned part can be built in four steps, and each one earns its place.
         First, because every forward step adds only a little noise, the true reverse step
         \(q(x_{t-1} \mid x_t)\) is close to a Gaussian, so we learn one. Its mean is
         predicted by a single neural network \(f_t[x_t, \phi_t]\) that takes the timestep
@@ -228,29 +228,25 @@
     <section id="experiment">
       <h2>What I found when I changed the schedule</h2>
       <p>
-        The slides make a sharp claim about the linear schedule: by \(t \approx 600\) of
-        1000 the signal is almost gone (\(\bar\alpha_{600} \approx 0.026\)), so the last
-        40% of steps see nearly pure noise. I wanted to see that on the slider, so I fixed
-        the noise with the resample button and read \(\sqrt{\bar\alpha_t}\) off the demo at
-        each schedule.
+        Both schedules start at a clean image and end at pure noise, so I wanted to know
+        what actually differs in between. I kept one noise sample fixed, dragged the slider
+        on each schedule, and wrote down \(\sqrt{\bar\alpha_t}\) at the moment I could no
+        longer count the rings.
       </p>
       <p>
-        On the linear schedule the numbers line up. At \(t=200\) the readout still showed
-        \(\sqrt{\bar\alpha_t} \approx 0.81\) and the rings were clear; it first dropped
-        below 0.3 near \(t \approx 487\), right where the rings turned to mush; and by
-        \(t=600\) it read about 0.16, confirming the slides' \(\bar\alpha_{600} \approx
-        0.026\). Everything past that point looked like static. On the cosine schedule the
-        same coefficient was still about 0.70 at \(t=500\), so the outer rings survived well
-        past the halfway mark. Same endpoints, but cosine spends far more of its budget
-        keeping the image readable and crams the destruction into the final steps.
+        On the linear schedule the rings were still sharp at \(t=200\), where the readout
+        showed about 0.81. They turned to mush near \(t \approx 487\), the first point where
+        it fell below 0.3. By \(t=600\) it read 0.16 and the canvas was static. The last
+        400 steps were spent destroying an image that was already gone. On the cosine
+        schedule the same coefficient was still about 0.70 at \(t=500\), and I could make
+        out the outer rings well past halfway.
       </p>
       <p>
-        That made the training story click for me. The network never has to perform magic
-        at a single step: on the cosine path most timesteps hand it an image that still
-        carries signal, so predicting the noise is a reasonable regression. The linear
-        schedule throws away that signal early, leaving its last 40% of steps as
-        near-hopeless noise, which is a tidy demo-level hint at why the cosine schedule
-        trains better.
+        That changed how I think about training. Each training step picks a random \(t\),
+        so the schedule decides how the network's practice is split. On the linear
+        schedule about 40% of the timesteps show it almost pure noise, where there is
+        little left to learn. The cosine schedule spreads the signal more evenly, so more
+        of those examples still contain structure the network can use.
       </p>
     </section>
 
@@ -271,7 +267,6 @@
     <section id="references">
       <h2>References</h2>
       <ol>
-        <li>CSED490M Principles of Deep Learning, Lecture slides: Diffusion models. POSTECH, 2026.</li>
         <li>Prince, S. J. D. <em>Understanding Deep Learning</em>, Chapter 18 (Diffusion models). MIT Press, 2023.</li>
         <li>Ho, J., Jain, A. &amp; Abbeel, P. <em>Denoising Diffusion Probabilistic Models</em>. NeurIPS 2020.</li>
         <li>Nichol, A. &amp; Dhariwal, P. <em>Improved Denoising Diffusion Probabilistic Models</em>. ICML 2021 (cosine schedule).</li>
