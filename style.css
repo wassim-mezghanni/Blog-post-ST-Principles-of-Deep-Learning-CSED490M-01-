@@ -158,6 +158,18 @@ h2 { font-size: 1.4rem; margin: 2.5rem 0 0.75rem; }
   margin-block-start: 0.5rem;
 }
 
+.visually-hidden {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
 #reset-btn,
 #rev-play-btn,
 #rev-reset-btn {
@@ -277,15 +289,4 @@ input[type="range"]:focus-visible {
 @media (max-width: 680px) {
   body { font-size: 1.0625rem; }
   .playground { grid-template-columns: 1fr; }
-}
-
-/* Respect reduced-motion for any future transitions/animations. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }

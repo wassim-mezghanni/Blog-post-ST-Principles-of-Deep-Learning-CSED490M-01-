@@ -30,16 +30,12 @@
     <section id="hook">
       <h2>The question</h2>
       <p>
-        Here is a strange recipe for a generative model. Take a clean image and add a
-        little random noise. Add a little more. Keep going until nothing is left but
-        television static. Then train a network to walk that path backwards. Somehow,
-        a model that only ever learns to <em>remove</em> noise ends up able to
-        <em>create</em> pictures it has never seen. Why does deliberately destroying
-        data teach a model to generate it? That is the question this post answers. By
-        the end you will understand the two halves of a diffusion model, a fixed
-        forward process that smears data into noise and a learned reverse process that
-        rebuilds it, and you will have an interactive demo to watch the first half in
-        action.
+        A diffusion model follows a strange recipe. It repeatedly adds random noise to a
+        clean image until only television static remains, then trains a network to walk
+        that path backwards. A model that learns to remove noise can then create pictures
+        it has never seen. Why does destroying data teach generation? The answer has two
+        halves: a fixed forward process that smears data into noise and a learned reverse
+        process that rebuilds it. The interactives below show both directions.
       </p>
     </section>
 
@@ -119,16 +115,13 @@
       </figure>
 
       <p>
-        Drag the timestep slider and watch the ringed pattern dissolve. The two readouts
-        are the coefficients from the diffusion kernel: \(\sqrt{\bar\alpha_t}\) is how
-        much of the original image survives, and \(\sqrt{1-\bar\alpha_t}\) is how much
-        pure noise has taken its place. At \(t=0\) they read 1 and 0; by the last step
-        they have swapped, and \(x_t\) is indistinguishable from a sample of \(\mathcal{N}(0,I)\).
-        Now switch the noise schedule. The linear schedule destroys structure early, so
-        the rings are gone while the slider is still in its first third. The cosine
-        schedule holds the signal far longer and only collapses near the end. Same start,
-        same finish, very different path, which is exactly the lever the next section
-        depends on.
+        Drag the timestep slider and watch the ringed pattern dissolve. The readouts are
+        the diffusion-kernel coefficients: \(\sqrt{\bar\alpha_t}\) measures surviving
+        signal, while \(\sqrt{1-\bar\alpha_t}\) measures noise. At \(t=0\) they are 1
+        and 0; by the last step they have swapped, and \(x_t\) is indistinguishable from
+        \(\mathcal{N}(0,I)\). Now switch schedules. Linear noise destroys the rings in
+        the first third. Cosine noise preserves them longer and collapses near the end.
+        The endpoints match, but the paths differ.
       </p>
     </section>
 
@@ -162,21 +155,20 @@
         estimating the score.
       </p>
       <p>
-        Why does a denoiser generate? Because once the network can take a half-noisy image
-        and estimate a slightly cleaner one, we can chain those small steps together. We
-        start from pure noise \(x_T \sim \mathcal{N}(0,I)\), the same static the forward
-        process ended on, and apply the learned step over and over: \(x_T \to x_{T-1} \to
-        \dots \to x_0\). Each step removes a little noise and adds a little structure. Since
-        the starting noise is random, every run lands on a different plausible image. The
-        model never memorised pictures; it learned the direction from noise toward data,
-        and walking that direction long enough produces something new.
+        Why does a denoiser generate? Chain its small reverse steps together. Start from
+        pure noise \(x_T \sim \mathcal{N}(0,I)\), the same static produced by the forward
+        process, then apply the learned step repeatedly: \(x_T \to x_{T-1} \to \dots
+        \to x_0\). Each step removes a little noise and adds structure. Random starting
+        noise makes each run produce a different plausible image. The model learns a
+        direction from noise toward data; following it produces a new sample.
       </p>
 
       <!-- ===== REVERSE-PROCESS INTERACTIVE (2D toy data) ===== -->
       <figure class="playground" id="reverse-demo">
         <figcaption id="reverse-caption">
-          Interactive: watch noise denoise onto two moons. The denoiser is an analytic
-          stand-in (the exact score of the toy data), not a trained network.
+          Interactive: watch noise denoise onto two moons. This analytic illustration
+          uses the exact score of the displayed finite empirical dataset inside a
+          Gaussian DDPM update; it is not a trained network or an exact sampler.
         </figcaption>
 
         <div class="demo-canvas-wrap light-canvas">
@@ -197,7 +189,15 @@
           <label for="rev-slider">
             Progress <span id="rev-step-label">step 40 / 40</span>
           </label>
-          <input type="range" id="rev-slider" min="0" max="40" value="0" step="0.1" />
+          <input
+            type="range"
+            id="rev-slider"
+            min="0"
+            max="40"
+            value="0"
+            step="0.1"
+            aria-valuetext="reverse step 40 of 40"
+          />
 
           <label for="rev-steps-select">Steps</label>
           <select id="rev-steps-select">
@@ -206,10 +206,10 @@
             <option value="100">100</option>
           </select>
 
-          <!-- aria-live announces the noise level as the trajectory plays. -->
-          <div class="demo-readout" aria-live="polite">
+          <div class="demo-readout">
             <span>\( \bar\alpha_t \) = <b id="rev-abar">0.000</b></span>
           </div>
+          <div id="rev-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
           <button id="rev-reset-btn" type="button">Resample noise</button>
         </div>
@@ -217,9 +217,10 @@
 
       <p>
         Press play. The points start as pure noise and the slider walks them back to
-        \(x_0\), where they settle onto the two moons. Fewer steps leave stragglers off
-        the shape; more steps land cleaner. Each resample starts from different noise and
-        ends on a different arrangement, which is how the same rule generates variety.
+        \(x_0\), where they settle onto the two moons. The 10, 40, and 100 choices build
+        separate cosine discretizations rather than skip through one shared schedule.
+        Fewer steps leave stragglers off the shape; more steps land cleaner. Each resample
+        starts from different noise and ends on a different arrangement.
       </p>
     </section>
 

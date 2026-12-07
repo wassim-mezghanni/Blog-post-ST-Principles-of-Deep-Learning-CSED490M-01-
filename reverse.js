@@ -64,16 +64,28 @@
   function toCanvasX(dx) { return ((dx - DX_MIN) / (DX_MAX - DX_MIN)) * W; }
   function toCanvasY(dy) { return H - ((dy - DY_MIN) / (DY_MAX - DY_MIN)) * H; }
 
-  // ---- Noise schedule: cosine abar over T steps (recomputed on T change) ----
+  // ---- Cosine schedule over T steps (recomputed on T change) ----
   let T = 40;
-  let abar;                      // Float64Array length T+1
+  let abar;                      // clipped cumulative alpha, length T+1
+  let alphas;                    // per-step alpha, indexed 1...T
+  let betas;                     // per-step beta, indexed 1...T
   function buildSchedule(steps) {
     T = steps;
     const s = 0.008;
     const f = (t) => Math.pow(Math.cos(((t / T + s) / (1 + s)) * Math.PI / 2), 2);
     const f0 = f(0);
+    const cosineAbar = new Float64Array(T + 1);
     abar = new Float64Array(T + 1);
-    for (let t = 0; t <= T; t++) abar[t] = f(t) / f0;
+    alphas = new Float64Array(T + 1);
+    betas = new Float64Array(T + 1);
+    cosineAbar[0] = 1;
+    abar[0] = 1;
+    for (let t = 1; t <= T; t++) {
+      cosineAbar[t] = f(t) / f0;
+      betas[t] = Math.min(1 - cosineAbar[t] / cosineAbar[t - 1], 0.999);
+      alphas[t] = 1 - betas[t];
+      abar[t] = abar[t - 1] * alphas[t];
+    }
   }
 
   // ---- Analytic denoiser: score of the noised empirical distribution ----
@@ -134,8 +146,8 @@
     for (let t = T; t >= 1; t--) {
       const at = abar[t];
       const atm1 = abar[t - 1];
-      const alpha = at / atm1;               // = 1 - beta_t
-      const beta = 1 - alpha;
+      const alpha = alphas[t];
+      const beta = betas[t];
       const sqrtAlpha = Math.sqrt(alpha);
       const sqrt1mAt = Math.sqrt(Math.max(1 - at, 1e-12));
       const sigma = Math.sqrt(beta * (1 - atm1) / Math.max(1 - at, 1e-12));
@@ -164,7 +176,24 @@
     return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
   }
 
-  function render(step) {
+  function normalizedState(progress) {
+    const clampedProgress = Math.min(T, Math.max(0, Number.isFinite(progress) ? progress : 0));
+    const step = T - clampedProgress;
+    const lowerStep = Math.floor(step);
+    const upperStep = Math.ceil(step);
+    return {
+      progress: clampedProgress,
+      step,
+      lowerStep,
+      upperStep,
+      blend: step - lowerStep,
+      displayStep: Math.round(step),
+      complete: clampedProgress >= T
+    };
+  }
+
+  function render(progress) {
+    const state = normalizedState(progress);
     ctx.clearRect(0, 0, W, H);
 
     // faint ground-truth target points
@@ -178,20 +207,25 @@
       ctx.fill();
     }
 
-    // generated points at this step
-    const pts = traj[step];
+    // Interpolate adjacent integer trajectory states for smooth fractional scrubbing.
+    const lower = traj[state.lowerStep];
+    const upper = traj[state.upperStep];
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = cssColor("--accent") || "#4f46e5";
     for (let i = 0; i < N_POINTS; i++) {
-      const cx = toCanvasX(pts[i * 2]);
-      const cy = toCanvasY(pts[i * 2 + 1]);
+      const index = i * 2;
+      const px = lower[index] + (upper[index] - lower[index]) * state.blend;
+      const py = lower[index + 1] + (upper[index + 1] - lower[index + 1]) * state.blend;
+      const cx = toCanvasX(px);
+      const cy = toCanvasY(py);
       ctx.beginPath();
       ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    updateReadout(step);
+    updateReadout(state);
+    return state;
   }
 
   // ---- Readouts + accessibility ----
@@ -200,21 +234,44 @@
     if (el) el.textContent = s;
   }
 
-  function updateReadout(step) {
-    const a = abar[step];
+  let lastAnnouncementKey = "";
+  let lastAnnouncementTime = -Infinity;
+  function updateReadout(state) {
+    const lowerAbar = abar[state.lowerStep];
+    const upperAbar = abar[state.upperStep];
+    const a = lowerAbar + (upperAbar - lowerAbar) * state.blend;
+    const step = state.displayStep;
     setText("rev-step-label", "step " + step + " / " + T);
     setText("rev-abar", a.toFixed(3));
+
+    const valueText = "reverse step " + step + " of " + T;
+    if (slider && slider.getAttribute("aria-valuetext") !== valueText) {
+      slider.setAttribute("aria-valuetext", valueText);
+    }
+
     const pct = Math.round((1 - a) * 100);
     const phase = step === 0
       ? "fully denoised onto the two-moons shape"
       : step >= T
         ? "pure Gaussian noise"
         : "about " + pct + " percent noise";
-    canvas.setAttribute(
-      "aria-label",
+    const description =
       "A cloud of 2D points at reverse step " + step + " of " + T +
-        ", " + phase + "; the faint grey points are the two-moons target distribution."
-    );
+      ", " + phase + "; the faint grey points are the two-moons target distribution.";
+    if (canvas.getAttribute("aria-label") !== description) {
+      canvas.setAttribute("aria-label", description);
+    }
+
+    // Keep visual updates smooth, but announce at most once per second during playback.
+    const now = performance.now();
+    const announcementKey = step + "/" + T;
+    const endpoint = step === 0 || step === T;
+    if (announcementKey !== lastAnnouncementKey &&
+        (endpoint || now - lastAnnouncementTime >= 1000)) {
+      setText("rev-status", valueText + ", " + phase + ".");
+      lastAnnouncementKey = announcementKey;
+      lastAnnouncementTime = now;
+    }
   }
 
   // ---- Controls ----
@@ -241,8 +298,8 @@
     syncSliderStyle();
   }
 
-  function currentStepFromSlider() {
-    return T - (+slider.value);
+  function currentProgressFromSlider() {
+    return +slider.value;
   }
 
   // ---- Play / pause animation (slider goes T-step: noise -> data) ----
@@ -261,9 +318,9 @@
 
   function startPlaying() {
     // if at the end (fully denoised), restart from noise
-    if (currentStepFromSlider() <= 0) {
+    if (normalizedState(currentProgressFromSlider()).complete) {
       setSliderToStep(T);
-      render(T);
+      render(0);
     }
     playing = true;
     setPlayLabel();
@@ -273,18 +330,15 @@
       if (!playing) return;
       const dt = (now - last) / 1000;
       last = now;
-      let progress = +slider.value + stepsPerSecond * dt;  // advance noise->data
-      if (progress >= T) {
-        progress = T;
-        slider.value = String(progress);
-        syncSliderStyle();
-        render(currentStepFromSlider());
+      let progress = currentProgressFromSlider() + stepsPerSecond * dt;
+      if (progress >= T) progress = T;
+      slider.value = String(progress);
+      syncSliderStyle();
+      const state = render(progress);
+      if (state.complete) {
         stopPlaying();
         return;
       }
-      slider.value = String(progress);
-      syncSliderStyle();
-      render(currentStepFromSlider());
       rafId = requestAnimationFrame(frame);
     }
     rafId = requestAnimationFrame(frame);
@@ -299,14 +353,14 @@
       slider.max = String(T);
       setSliderToStep(T);          // start on pure noise
     }
-    render(T);
+    render(0);
   }
 
   if (slider) {
     slider.addEventListener("input", () => {
       stopPlaying();
       syncSliderStyle();
-      render(currentStepFromSlider());
+      render(currentProgressFromSlider());
     });
   }
   if (playBtn) {
@@ -315,7 +369,7 @@
       playBtn.textContent = "Show result";
       playBtn.addEventListener("click", () => {
         setSliderToStep(0);
-        render(0);
+        render(T);
       });
     } else {
       playBtn.addEventListener("click", () => {
