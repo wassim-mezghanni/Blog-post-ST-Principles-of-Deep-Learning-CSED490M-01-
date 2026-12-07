@@ -74,11 +74,9 @@
       </p>
 
       <p>
-        A note on notation: this post uses the DDPM symbols \(x_0, x_t, \bar\alpha_t\)
-        because the demo below reads them out live. They map directly onto Prince's
-        latent variables: his diffusion kernel \(q(z_t \mid x) = \mathrm{Norm}[\sqrt{\alpha_t}\,x,\,(1-\alpha_t)I]\)
-        is exactly the equation above, with his \(z_t\) being our \(x_t\) and his
-        cumulative product \(\alpha_t\) being our \(\bar\alpha_t\).
+        This post uses the DDPM symbols \(x_0, x_t, \bar\alpha_t\) throughout, matching
+        both the course slides and the live readouts in the demo below. (Prince writes the
+        same kernel with latent variables \(z_t\) in place of our \(x_t\).)
       </p>
 
       <!-- ===== INTERACTIVE PLAYGROUND (the graded centerpiece) ===== -->
@@ -139,25 +137,30 @@
     <section id="reverse">
       <h2>Learning to undo the noise</h2>
       <p>
-        The forward process throws information away, so it cannot be run in reverse
-        directly. The true reverse step \(q(x_{t-1} \mid x_t)\) depends on the whole data
-        distribution, which we do not know in closed form. This is where the learned part
-        of the model, the <em>decoder</em> in Prince's framing, comes in. We approximate
-        each reverse step with a normal distribution whose mean is predicted by a neural
-        network \(f_t[x_t, \phi_t]\):
+        The slides build the learned part in four steps, and each one earns its place.
+        First, because every forward step adds only a little noise, the true reverse step
+        \(q(x_{t-1} \mid x_t)\) is close to a Gaussian, so we learn one. Its mean is
+        predicted by a single neural network \(f_t[x_t, \phi_t]\) that takes the timestep
+        as an input:
       </p>
       <p>
         $$ P(x_{t-1} \mid x_t) = \mathrm{Norm}\big[f_t[x_t, \phi_t],\, \sigma_t^2 I\big]. $$
       </p>
       <p>
-        Here is the key trick that makes training cheap. Thanks to the diffusion kernel,
-        we can take any clean image \(x_0\), pick a random timestep \(t\), draw one noise
-        sample \(\epsilon\), and jump straight to \(x_t\) in a single step. The network is
-        then asked to look at that noisy \(x_t\) and recover what was added. In practice it
-        predicts the noise \(\epsilon\), which is equivalent to estimating the mean of the
-        reverse step. The loss is simply how far its guess is from the real noise, averaged
-        over many images and timesteps. No sampling chains during training, just a denoising
-        regression.
+        The other three steps make training cheap. Because the diffusion kernel lets us
+        take any clean image \(x_0\), pick a random timestep \(t\), draw one noise sample
+        \(\epsilon\), and jump straight to \(x_t\), we always know the right reverse step
+        once \(x_0\) is known. Fitting the model's step to that target turns out to be the
+        same as asking the network to look at the noisy \(x_t\) and predict the noise
+        \(\epsilon\) that was added. The loss is simply how far its guess is from the real
+        noise, averaged over many images and timesteps. No sampling chains during training,
+        just a denoising regression.
+      </p>
+      <p>
+        That predicted noise has a second reading. Pointed back from \(x_t\), it is the
+        <em>score</em> \(\nabla \log q(x_t) = -\epsilon_\theta/\sqrt{1-\bar\alpha_t}\),
+        which points toward where the data lie, so predicting noise is the same as
+        estimating the score.
       </p>
       <p>
         Why does a denoiser generate? Because once the network can take a half-noisy image
@@ -225,29 +228,29 @@
     <section id="experiment">
       <h2>What I found when I changed the schedule</h2>
       <p>
-        I wanted a concrete answer to one question: at what point does the ringed pattern
-        become unrecognisable, and does the schedule really move that point? So I fixed the
-        noise sample with the resample button, then dragged the slider on each schedule and
-        noted where I could no longer count the rings.
+        The slides make a sharp claim about the linear schedule: by \(t \approx 600\) of
+        1000 the signal is almost gone (\(\bar\alpha_{600} \approx 0.026\)), so the last
+        40% of steps see nearly pure noise. I wanted to see that on the slider, so I fixed
+        the noise with the resample button and read \(\sqrt{\bar\alpha_t}\) off the demo at
+        each schedule.
       </p>
       <p>
-        On the linear schedule the rings were already mush somewhere around the halfway
-        mark, where the \(\sqrt{\bar\alpha_t}\) readout had dropped below about 0.3; a fifth
-        of the way along it was still near 0.8, with the rings only starting to break up.
-        On the cosine schedule I could still make out the outer rings well past the
-        halfway mark, with the same coefficient staying much higher for much longer. Same
-        endpoints, but the cosine path clearly spends more of its budget keeping the image
-        intact and crams the destruction into the final steps.
+        On the linear schedule the numbers line up. At \(t=200\) the readout still showed
+        \(\sqrt{\bar\alpha_t} \approx 0.81\) and the rings were clear; it first dropped
+        below 0.3 near \(t \approx 487\), right where the rings turned to mush; and by
+        \(t=600\) it read about 0.16, confirming the slides' \(\bar\alpha_{600} \approx
+        0.026\). Everything past that point looked like static. On the cosine schedule the
+        same coefficient was still about 0.70 at \(t=500\), so the outer rings survived well
+        past the halfway mark. Same endpoints, but cosine spends far more of its budget
+        keeping the image readable and crams the destruction into the final steps.
       </p>
       <p>
-        What surprised me was how little the image needs to stay readable. Even when the
-        noise coefficient \(\sqrt{1-\bar\alpha_t}\) was already past 0.8, the ghost of the
-        ring structure was still visible if I looked. That made the training story click for
-        me: the network does not have to perform magic at any single step. Most timesteps
-        hand it an image that still carries plenty of signal, so predicting the noise is a
-        reasonable regression problem. The linear schedule's early collapse means more of its
-        steps are near-hopeless noise, which is a tidy demo-level hint at why the cosine
-        schedule trains better.
+        That made the training story click for me. The network never has to perform magic
+        at a single step: on the cosine path most timesteps hand it an image that still
+        carries signal, so predicting the noise is a reasonable regression. The linear
+        schedule throws away that signal early, leaving its last 40% of steps as
+        near-hopeless noise, which is a tidy demo-level hint at why the cosine schedule
+        trains better.
       </p>
     </section>
 
@@ -268,6 +271,7 @@
     <section id="references">
       <h2>References</h2>
       <ol>
+        <li>CSED490M Principles of Deep Learning, Lecture slides: Diffusion models. POSTECH, 2026.</li>
         <li>Prince, S. J. D. <em>Understanding Deep Learning</em>, Chapter 18 (Diffusion models). MIT Press, 2023.</li>
         <li>Ho, J., Jain, A. &amp; Abbeel, P. <em>Denoising Diffusion Probabilistic Models</em>. NeurIPS 2020.</li>
         <li>Nichol, A. &amp; Dhariwal, P. <em>Improved Denoising Diffusion Probabilistic Models</em>. ICML 2021 (cosine schedule).</li>
