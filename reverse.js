@@ -192,6 +192,29 @@
     };
   }
 
+  // Playback and trail tuning.
+  const PLAY_DURATION_MS = 5000;  // same length whether 10, 40 or 100 steps
+  const HOLD_START_MS = 500;      // linger on pure noise before moving
+  const TRAIL_FRACTION = 0.03;    // trail length as a fraction of the full run
+  const TRAIL_SEGMENTS = 3;
+  const TRAIL_ALPHA = 0.22;
+
+  // Interpolated point positions at a (possibly fractional) progress value.
+  const scratch = [];
+  let scratchIndex = 0;
+  function pointsAt(progress) {
+    const s = normalizedState(progress);
+    const lower = traj[s.lowerStep];
+    const upper = traj[s.upperStep];
+    if (!scratch[scratchIndex]) scratch[scratchIndex] = new Float32Array(N_POINTS * 2);
+    const out = scratch[scratchIndex];
+    scratchIndex = (scratchIndex + 1) % (TRAIL_SEGMENTS + 2);
+    for (let i = 0; i < N_POINTS * 2; i++) {
+      out[i] = lower[i] + (upper[i] - lower[i]) * s.blend;
+    }
+    return out;
+  }
+
   function render(progress) {
     const state = normalizedState(progress);
     ctx.clearRect(0, 0, W, H);
@@ -207,19 +230,36 @@
       ctx.fill();
     }
 
-    // Interpolate adjacent integer trajectory states for smooth fractional scrubbing.
-    const lower = traj[state.lowerStep];
-    const upper = traj[state.upperStep];
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = cssColor("--accent") || "#4f46e5";
+    const accent = cssColor("--accent") || "#4f46e5";
+
+    // Motion trails: fading "ghost" copies at slightly earlier progress values
+    // show which way each point is travelling. They collapse onto the point
+    // itself when the reader is sitting at pure noise.
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = "round";
+    const trailSpan = TRAIL_FRACTION * T;
+    for (let g = TRAIL_SEGMENTS; g >= 1; g--) {
+      const from = pointsAt(state.progress - (trailSpan * g) / TRAIL_SEGMENTS);
+      const to = pointsAt(state.progress - (trailSpan * (g - 1)) / TRAIL_SEGMENTS);
+      ctx.globalAlpha = TRAIL_ALPHA * (1 - (g - 1) / TRAIL_SEGMENTS);
+      ctx.beginPath();
+      for (let i = 0; i < N_POINTS; i++) {
+        const index = i * 2;
+        ctx.moveTo(toCanvasX(from[index]), toCanvasY(from[index + 1]));
+        ctx.lineTo(toCanvasX(to[index]), toCanvasY(to[index + 1]));
+      }
+      ctx.stroke();
+    }
+
+    // Current positions, interpolated between adjacent integer trajectory states.
+    const current = pointsAt(state.progress);
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = accent;
     for (let i = 0; i < N_POINTS; i++) {
       const index = i * 2;
-      const px = lower[index] + (upper[index] - lower[index]) * state.blend;
-      const py = lower[index + 1] + (upper[index + 1] - lower[index + 1]) * state.blend;
-      const cx = toCanvasX(px);
-      const cy = toCanvasY(py);
       ctx.beginPath();
-      ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+      ctx.arc(toCanvasX(current[index]), toCanvasY(current[index + 1]), 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -324,13 +364,24 @@
     }
     playing = true;
     setPlayLabel();
+    // Hold on the noise only when starting from the very beginning.
+    let holdUntil = currentProgressFromSlider() <= 0 ? performance.now() + HOLD_START_MS : 0;
     let last = performance.now();
-    const stepsPerSecond = 12;
+    const stepsPerSecond = T / (PLAY_DURATION_MS / 1000);
+    // Track progress here, not via slider.value: the slider rounds to its
+    // step (0.1), which would swallow the small per-frame increments of a
+    // 10-step run and freeze playback.
+    let progress = currentProgressFromSlider();
     function frame(now) {
       if (!playing) return;
-      const dt = (now - last) / 1000;
+      if (now < holdUntil) {
+        last = now;
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = Math.min((now - last) / 1000, 0.1); // avoid jumps after a stalled tab
       last = now;
-      let progress = currentProgressFromSlider() + stepsPerSecond * dt;
+      progress += stepsPerSecond * dt;
       if (progress >= T) progress = T;
       slider.value = String(progress);
       syncSliderStyle();
