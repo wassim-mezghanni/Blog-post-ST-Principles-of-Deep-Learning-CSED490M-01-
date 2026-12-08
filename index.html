@@ -30,12 +30,13 @@
     <section id="hook">
       <h2>The question</h2>
       <p>
-        A diffusion model follows a strange recipe. It repeatedly adds random noise to a
-        clean image until only television static remains, then trains a network to walk
-        that path backwards. A model that learns to remove noise can then create pictures
-        it has never seen. Why does destroying data teach generation? The answer has two
-        halves: a fixed forward process that smears data into noise and a learned reverse
-        process that rebuilds it. The interactives below show both directions.
+        A diffusion model is trained in a strange way. You take a clean image, add a
+        little random noise, and repeat until only static is left. Then you train a
+        network to undo that noise one step at a time. Once trained, the same network can
+        start from fresh static and produce an image it has never seen. Why would
+        destroying data teach a model to generate it? The answer comes in two parts: a
+        fixed forward process that turns data into noise, and a learned reverse process
+        that turns noise back into data. The two demos below show each direction.
       </p>
     </section>
 
@@ -44,9 +45,9 @@
       <h2>Adding noise, one step at a time</h2>
       <p>
         The forward process (Prince calls it the <em>encoder</em>, or diffusion process)
-        is fixed and has no parameters to learn. It takes a data example \(x_0\) and
-        pushes it through a chain of equal-sized noisy versions. Each step shrinks what
-        is already there by a hair and mixes in a fresh dose of Gaussian noise:
+        is fixed, with no parameters to learn. It takes a data example \(x_0\) and
+        produces a chain of noisy versions of the same size. Each step scales the current
+        image down slightly and adds a small amount of Gaussian noise:
       </p>
 
       <p>
@@ -55,11 +56,10 @@
       </p>
 
       <p>
-        The schedule \(\beta_t \in [0,1]\) sets how much noise enters at each step. Doing
-        this one step at a time for hundreds of steps would be slow, so we use a shortcut.
-        Because every step is linear and Gaussian, the steps collapse into a single
-        closed-form jump to any timestep \(t\), which the book names the
-        <em>diffusion kernel</em>:
+        The schedule \(\beta_t \in [0,1]\) sets how much noise each step adds. Running
+        hundreds of steps one by one would be slow, but every step is linear and Gaussian,
+        so the whole chain collapses into one closed-form jump to any timestep \(t\). The
+        book calls this the <em>diffusion kernel</em>:
       </p>
 
       <p>
@@ -69,9 +69,9 @@
       </p>
 
       <p>
-        This post uses the DDPM symbols \(x_0, x_t, \bar\alpha_t\) throughout, matching
-        the live readouts in the demo below. (Prince writes the
-        same kernel with latent variables \(z_t\) in place of our \(x_t\).)
+        This post uses the DDPM symbols \(x_0, x_t, \bar\alpha_t\) throughout, the same
+        ones shown in the demo readouts. (Prince writes the same kernel with latent
+        variables \(z_t\) instead of \(x_t\).)
       </p>
 
       <!-- ===== INTERACTIVE PLAYGROUND (the graded centerpiece) ===== -->
@@ -115,13 +115,13 @@
       </figure>
 
       <p>
-        Drag the timestep slider and watch the ringed pattern dissolve. The readouts are
-        the diffusion-kernel coefficients: \(\sqrt{\bar\alpha_t}\) measures surviving
-        signal, while \(\sqrt{1-\bar\alpha_t}\) measures noise. At \(t=0\) they are 1
-        and 0; by the last step they have swapped, and \(x_t\) is indistinguishable from
-        \(\mathcal{N}(0,I)\). Now switch schedules. Linear noise destroys the rings in
-        the first third. Cosine noise preserves them longer and collapses near the end.
-        The endpoints match, but the paths differ.
+        Drag the timestep slider and the ringed pattern dissolves. The two readouts are
+        the kernel's coefficients: \(\sqrt{\bar\alpha_t}\) is how much of the original
+        signal survives, and \(\sqrt{1-\bar\alpha_t}\) is how much noise has been mixed
+        in. At \(t=0\) they are 1 and 0. By the last step they have swapped, and \(x_t\)
+        is indistinguishable from \(\mathcal{N}(0,I)\). Then switch schedules. On the
+        linear schedule the rings are gone by about halfway. On the cosine schedule they
+        last longer and break up near the end, though both finish at the same static.
       </p>
     </section>
 
@@ -129,46 +129,46 @@
     <section id="reverse">
       <h2>Learning to undo the noise</h2>
       <p>
-        The learned part can be built in four steps, and each one earns its place.
-        First, because every forward step adds only a little noise, the true reverse step
-        \(q(x_{t-1} \mid x_t)\) is close to a Gaussian, so we learn one. Its mean is
-        predicted by a single neural network \(f_t[x_t, \phi_t]\) that takes the timestep
-        as an input:
+        The learned half can be built up in four steps. First, each forward step adds
+        only a little noise, so the true reverse step \(q(x_{t-1} \mid x_t)\) is close to
+        Gaussian, and we can model it as one. A single neural network
+        \(f_t[x_t, \phi_t]\), which takes the timestep as an input, predicts its mean:
       </p>
       <p>
         $$ P(x_{t-1} \mid x_t) = \mathrm{Norm}\big[f_t[x_t, \phi_t],\, \sigma_t^2 I\big]. $$
       </p>
       <p>
-        The other three steps make training cheap. Because the diffusion kernel lets us
-        take any clean image \(x_0\), pick a random timestep \(t\), draw one noise sample
-        \(\epsilon\), and jump straight to \(x_t\), we always know the right reverse step
-        once \(x_0\) is known. Fitting the model's step to that target turns out to be the
-        same as asking the network to look at the noisy \(x_t\) and predict the noise
-        \(\epsilon\) that was added. The loss is simply how far its guess is from the real
-        noise, averaged over many images and timesteps. No sampling chains during training,
-        just a denoising regression.
+        The other three steps are what make training cheap. With the diffusion kernel we
+        can take a clean image \(x_0\), pick a random timestep \(t\), draw one noise sample
+        \(\epsilon\), and jump straight to \(x_t\). Because we know \(x_0\), we can also
+        compute the correct reverse step. Fitting the model's step to that target works
+        out to asking the network to look at \(x_t\) and predict the noise \(\epsilon\)
+        that was added. The loss is the squared distance between its guess and the real
+        noise, averaged over many images and timesteps. Training never runs the reverse
+        chain; each example is one noisy image and the noise that made it.
       </p>
       <p>
-        That predicted noise has a second reading. Pointed back from \(x_t\), it is the
-        <em>score</em> \(\nabla \log q(x_t) = -\epsilon_\theta/\sqrt{1-\bar\alpha_t}\),
-        which points toward where the data lie, so predicting noise is the same as
+        The predicted noise can also be read another way. Flipped in sign and rescaled, it
+        gives the <em>score</em>
+        \(\nabla \log q(x_t) = -\epsilon_\theta/\sqrt{1-\bar\alpha_t}\), which points
+        toward where the data lie. A network that predicts noise is therefore also
         estimating the score.
       </p>
       <p>
-        Why does a denoiser generate? Chain its small reverse steps together. Start from
-        pure noise \(x_T \sim \mathcal{N}(0,I)\), the same static produced by the forward
-        process, then apply the learned step repeatedly: \(x_T \to x_{T-1} \to \dots
-        \to x_0\). Each step removes a little noise and adds structure. Random starting
-        noise makes each run produce a different plausible image. The model learns a
-        direction from noise toward data; following it produces a new sample.
+        To generate, chain the small reverse steps together. Start from pure noise
+        \(x_T \sim \mathcal{N}(0,I)\), the same static the forward process ends in, and
+        apply the learned step again and again: \(x_T \to x_{T-1} \to \dots \to x_0\).
+        Each step removes some noise and adds some structure. Because the starting noise
+        is random, every run ends at a different image.
       </p>
 
       <!-- ===== REVERSE-PROCESS INTERACTIVE (2D toy data) ===== -->
       <figure class="playground" id="reverse-demo">
         <figcaption id="reverse-caption">
-          Interactive: watch noise denoise onto two moons. This analytic illustration
-          uses the exact score of the displayed finite empirical dataset inside a
-          Gaussian DDPM update; it is not a trained network or an exact sampler.
+          Interactive: press play to denoise random points onto two moons. There is no
+          trained network here. Each step uses the exact score of the 400 grey points
+          inside a standard Gaussian DDPM update, so the demo illustrates the process
+          but is not an exact sampler.
         </figcaption>
 
         <div class="demo-canvas-wrap light-canvas">
@@ -216,11 +216,11 @@
       </figure>
 
       <p>
-        Press play. The points start as pure noise and the slider walks them back to
-        \(x_0\), where they settle onto the two moons. The 10, 40, and 100 choices build
-        separate cosine discretizations rather than skip through one shared schedule.
-        Fewer steps leave stragglers off the shape; more steps land cleaner. Each resample
-        starts from different noise and ends on a different arrangement.
+        The points start as pure noise and move back toward \(x_0\), where they settle
+        onto the two moons. The 10, 40, and 100 options each build their own cosine
+        schedule; they do not skip through one shared schedule. With fewer steps, more
+        points end up off the shape. Each resample starts from different noise and ends
+        in a different arrangement.
       </p>
     </section>
 
@@ -229,7 +229,7 @@
       <h2>What I found when I changed the schedule</h2>
       <p>
         Both schedules start at a clean image and end at pure noise, so I wanted to know
-        what actually differs in between. I kept one noise sample fixed, dragged the slider
+        what changes in between. I kept one noise sample fixed, dragged the slider
         on each schedule, and wrote down \(\sqrt{\bar\alpha_t}\) at the moment I could no
         longer count the rings.
       </p>
@@ -254,12 +254,13 @@
     <section id="takeaway">
       <h2>Takeaway</h2>
       <p>
-        A diffusion model is two processes facing opposite directions. A fixed forward
-        process smears data into noise along a known schedule, and its closed-form kernel
-        lets us jump to any noise level instantly. A learned reverse process does the only
-        hard job: given a noisy image, guess the noise. Destroying data is what makes that
-        job trainable, because it manufactures endless noisy-and-clean pairs. Learn to
-        denoise well, start from static, and walk back, and you have a generator.
+        A diffusion model is two processes running in opposite directions. The fixed
+        forward process turns data into noise on a known schedule, and its closed-form
+        kernel reaches any noise level in one step. The learned reverse process has the
+        one hard job: given a noisy image, predict the noise. Destroying data is what
+        makes that job trainable, because it produces unlimited pairs of noisy and clean
+        images. A network that denoises well can start from static and walk back to a
+        new sample.
       </p>
     </section>
 
