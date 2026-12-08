@@ -15,7 +15,7 @@
   </script>
   <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=19ad93d" />
+  <link rel="stylesheet" href="style.css?v=1796715482" />
 </head>
 <body>
   <main class="post">
@@ -44,7 +44,7 @@
     <section id="forward">
       <h2>Adding noise, one step at a time</h2>
       <p>
-        The forward process (Prince calls it the <em>encoder</em>, or diffusion process)
+        The forward process (Prince<sup class="cite"><a href="#ref-1" aria-label="Reference 1">[1]</a></sup> calls it the <em>encoder</em>, or diffusion process)
         is fixed, with no parameters to learn. It takes a data example \(x_0\) and
         produces a chain of noisy versions of the same size. Each step scales the current
         image down slightly and adds a small amount of Gaussian noise:
@@ -59,7 +59,7 @@
         The schedule \(\beta_t \in [0,1]\) sets how much noise each step adds. Running
         hundreds of steps one by one would be slow, but every step is linear and Gaussian,
         so the whole chain collapses into one closed-form jump to any timestep \(t\). The
-        book calls this the <em>diffusion kernel</em>:
+        book calls this the <em>diffusion kernel</em><sup class="cite"><a href="#ref-1" aria-label="Reference 1">[1]</a></sup>:
       </p>
 
       <p>
@@ -69,7 +69,7 @@
       </p>
 
       <p>
-        This post uses the DDPM symbols \(x_0, x_t, \bar\alpha_t\) throughout, the same
+        This post uses the DDPM<sup class="cite"><a href="#ref-2" aria-label="Reference 2">[2]</a></sup> symbols \(x_0, x_t, \bar\alpha_t\) throughout, the same
         ones shown in the demo readouts. (Prince writes the same kernel with latent
         variables \(z_t\) instead of \(x_t\).)
       </p>
@@ -120,7 +120,7 @@
         signal survives, and \(\sqrt{1-\bar\alpha_t}\) is how much noise has been mixed
         in. At \(t=0\) they are 1 and 0. By the last step they have swapped, and \(x_t\)
         is indistinguishable from \(\mathcal{N}(0,I)\). Then switch schedules. On the
-        linear schedule the rings are gone by about halfway. On the cosine schedule they
+        linear schedule the rings are gone by about halfway. On the cosine schedule<sup class="cite"><a href="#ref-3" aria-label="Reference 3">[3]</a></sup> they
         last longer and break up near the end, though both finish at the same static.
       </p>
     </section>
@@ -144,7 +144,7 @@
         compute the correct reverse step. Fitting the model's step to that target works
         out to asking the network to look at \(x_t\) and predict the noise \(\epsilon\)
         that was added. The loss is the squared distance between its guess and the real
-        noise, averaged over many images and timesteps. Training never runs the reverse
+        noise, averaged over many images and timesteps<sup class="cite"><a href="#ref-2" aria-label="Reference 2">[2]</a></sup>. Training never runs the reverse
         chain; each example is one noisy image and the noise that made it.
       </p>
       <p>
@@ -268,15 +268,15 @@
     <section id="references">
       <h2>References</h2>
       <ol>
-        <li>Prince, S. J. D. <em>Understanding Deep Learning</em>, Chapter 18 (Diffusion models). MIT Press, 2023.</li>
-        <li>Ho, J., Jain, A. &amp; Abbeel, P. <em>Denoising Diffusion Probabilistic Models</em>. NeurIPS 2020.</li>
-        <li>Nichol, A. &amp; Dhariwal, P. <em>Improved Denoising Diffusion Probabilistic Models</em>. ICML 2021 (cosine schedule).</li>
+        <li id="ref-1">Prince, S. J. D. <em>Understanding Deep Learning</em>, Chapter 18 (Diffusion models). MIT Press, 2023.</li>
+        <li id="ref-2">Ho, J., Jain, A. &amp; Abbeel, P. <em>Denoising Diffusion Probabilistic Models</em>. NeurIPS 2020.</li>
+        <li id="ref-3">Nichol, A. &amp; Dhariwal, P. <em>Improved Denoising Diffusion Probabilistic Models</em>. ICML 2021 (cosine schedule).</li>
       </ol>
     </section>
 
   </main>
 
-  <script src="diffusion.js?v=19ad93d"></script>
-  <script src="reverse.js?v=19ad93d"></script>
+  <script src="diffusion.js?v=1796715482"></script>
+  <script src="reverse.js?v=1796715482"></script>
 </body>
 </html>

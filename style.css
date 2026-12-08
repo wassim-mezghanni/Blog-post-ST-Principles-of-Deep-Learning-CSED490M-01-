@@ -281,7 +281,23 @@ input[type="range"]:focus-visible {
 }
 
 #references ol { padding-inline-start: 1.25rem; }
-#references li { margin-block-end: 0.35rem; font-size: 0.95rem; }
+#references li {
+  margin-block-end: 0.35rem;
+  font-size: 0.95rem;
+  scroll-margin-block-start: 2rem;
+  border-radius: 4px;
+}
+#references li:target { background: var(--draft-bg); }
+
+/* In-text citation markers, e.g. [1], linking to the reference list. */
+.cite {
+  font-size: 0.7em;
+  line-height: 0;
+  margin-inline-start: 0.1em;
+}
+.cite a { color: var(--accent); text-decoration: none; }
+.cite a:hover { text-decoration: underline; }
+.cite a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ============================================================
    Responsive: stack the playground on narrow screens.
